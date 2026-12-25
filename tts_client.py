@@ -29,6 +29,7 @@ VOICES_BY_CATEGORY: dict[str, list[dict[str, str]]] = {
         {"id": "mukul_hi_suspense", "label": "Mukul (Hindi Suspense)", "language_code": "hi-IN"},
         {"id": "rustom_en_suspense", "label": "Rustom (English Suspense)", "language_code": "en-IN"},
         {"id": "aravind_ta_suspense", "label": "Aravind (Tamil Suspense)", "language_code": "ta-IN"},
+        {"id": "bimal_bn_suspense", "label": "Bimal (Bengali Suspense)", "language_code": "bn-IN"},
     ],
     "Romantic & Whisper": [
         {"id": "simran_hi_latenight", "label": "Simran (Hindi Late Night)", "language_code": "hi-IN"},
@@ -42,6 +43,8 @@ VOICES_BY_CATEGORY: dict[str, list[dict[str, str]]] = {
         {"id": "kavitha_te_narration", "label": "Kavitha (Telugu Narration)", "language_code": "te-IN"},
         {"id": "suchitra_kn_narration", "label": "Suchitra (Kannada Narration)", "language_code": "kn-IN"},
         {"id": "harpreet_pa_narration", "label": "Harpreet (Punjabi Narration)", "language_code": "pa-IN"},
+        {"id": "roopa_bn_conversational", "label": "Roopa (Bengali Conversational)", "language_code": "bn-IN"},
+        {"id": "pooja_gu_conversational", "label": "Pooja (Gujarati Conversational)", "language_code": "gu-IN"},
     ],
     "Companion": [
         {"id": "aparna_en_companion", "label": "Aparna (English Companion)", "language_code": "en-IN"},
@@ -62,6 +65,8 @@ LANGUAGE_OPTIONS: dict[str, str] = {
     "Kannada (kn-IN)": "kn-IN",
     "Marathi (mr-IN)": "mr-IN",
     "Punjabi (pa-IN)": "pa-IN",
+    "Bengali (bn-IN)": "bn-IN",
+    "Gujarati (gu-IN)": "gu-IN",
     "Malayalam (ml-IN)": "ml-IN",
     "Odia (od-IN)": "od-IN",
 }

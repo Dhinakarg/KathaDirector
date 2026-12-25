@@ -54,6 +54,8 @@ DEFAULT_VOICE_BY_LANG: dict[str, str] = {
     "kn-IN": "suchitra_kn_narration",
     "mr-IN": "mrunal_mr_narration",
     "pa-IN": "harpreet_pa_narration",
+    "bn-IN": "bimal_bn_suspense",
+    "gu-IN": "pooja_gu_conversational",
     "ml-IN": "gokul_ta_narration",
     "od-IN": "roopa_hi_companion",
 }

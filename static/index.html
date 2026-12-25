@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>KathaDirector — AI Audio Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0c0f16;
+    --card: #141925;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --green: #10b981;
+    --red: #f43f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px; gap: 16px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  header p { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+  .dot {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; color: var(--muted);
+    background: var(--card); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px;
+  }
+  .dot::before {
+    content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+  }
+  .dot.off::before { background: var(--accent); }
+
+  /* Tabs */
+  nav {
+    display: flex; gap: 24px; border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+  nav button {
+    background: none; border: none; color: var(--muted);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    padding: 0 0 12px; cursor: pointer; border-bottom: 2px solid transparent;
+    transition: .15s;
+  }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Card */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px; margin-bottom: 18px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+
+  /* Form controls */
+  label.lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+  textarea, select, input[type="text"], input[type="search"] {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; font-family: inherit; font-size: 14px; outline: none;
+  }
+  textarea:focus, select:focus, input:focus { border-color: var(--accent); }
+  textarea { resize: vertical; line-height: 1.5; }
+
+  .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0 16px; }
+  .row-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+
+  /* Buttons */
+  .btn {
+    border: 1px solid var(--border); background: #1d2433; color: var(--text);
+    font-family: inherit; font-size: 13.5px; font-weight: 600;
+    padding: 9px 16px; border-radius: 9px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    transition: .15s;
+  }
+  .btn:hover { background: #262f42; }
+  .btn-primary {
+    background: var(--accent); color: #0b0f19; border: none; font-weight: 700;
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-sm { padding: 6px 12px; font-size: 12.5px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip {
+    background: transparent; border: 1px solid var(--border); color: var(--muted);
+    font-family: inherit; font-size: 12.5px; padding: 5px 11px;
+    border-radius: 999px; cursor: pointer; transition: .15s;
+  }
+  .chip:hover { color: var(--text); border-color: rgba(255,255,255,.22); }
+  .chip.active { color: #fde68a; border-color: var(--accent); background: rgba(245,158,11,.12); }
+  .meta.err { color: #fda4af; }
+  .btn-save.dirty { border-color: var(--accent); color: #fde68a; background: rgba(245,158,11,.12); }
+  .empty { text-align: center; padding: 36px 20px; color: var(--muted); grid-column: 1 / -1; }
+
+  /* Details / collapsible */
+  details { margin-top: 14px; }
+  summary {
+    cursor: pointer; font-size: 13px; color: var(--muted); font-weight: 500;
+    user-select: none; padding: 4px 0;
+  }
+  summary:hover { color: var(--text); }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+    padding: 3px 8px; border-radius: 6px; background: var(--bg);
+    border: 1px solid var(--border); color: #cbd5e1;
+  }
+
+  /* Scene items */
+  .scene {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 12px;
+  }
+  .scene-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .scene-head select { width: auto; padding: 5px 10px; font-size: 12.5px; }
+  .meta { font-size: 12px; color: var(--muted); }
+
+  audio { width: 100%; height: 36px; margin: 10px 0 8px; }
+
+  .badge {
+    font-size: 11.5px; font-weight: 600; padding: 2px 9px;
+    border-radius: 999px; display: inline-block;
+  }
+  .badge.ok { background: rgba(16,185,129,.14); color: #6ee7b7; }
+  .badge.warn { background: rgba(245,158,11,.14); color: #fcd34d; }
+  .badge.err { background: rgba(244,63,94,.14); color: #fda4af; }
+
+  .quote {
+    font-size: 13px; color: #cbd5e1; padding: 9px 12px;
+    border-left: 2px solid var(--border); background: rgba(255,255,255,0.02);
+    border-radius: 0 8px 8px 0; margin-top: 8px;
+  }
+  .quote.warn { border-left-color: var(--accent); color: #fcd34d; }
+
+  /* Stats strip */
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    margin-bottom: 18px;
+  }
+  .stat {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px;
+  }
+  .stat b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .stat span { font-size: 12px; color: var(--muted); }
+
+  .filter-bar {
+    display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .filter-bar input { flex: 1; min-width: 180px; }
+  .filter-bar select { width: auto; min-width: 150px; }
+
+  .clip-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .clip-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .clip-name { font-size: 14px; font-weight: 600; }
+
+  .rate-bar { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
+  .rate-bar select { width: 120px; padding: 6px 8px; font-size: 12.5px; }
+  .rate-bar input { flex: 1; padding: 6px 10px; font-size: 12.5px; }
+
+  .report-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px; white-space: pre-wrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color: #cbd5e1; max-height: 600px; overflow: auto;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: #1e293b; color: #f8fafc; border: 1px solid var(--border);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: .2s;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 720px) {
+    .row-3, .row-2, .stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>KathaDirector</h1>
+      <p>Expressive AI Audio Studio &amp; TTS QA Lab</p>
+    </div>
+    <div class="dot" id="apiDot">API Connected</div>
+  </header>
+
+  <nav>
+    <button class="active" data-tab="studio">Audio Studio</button>
+    <button data-tab="results">Test Results</button>
+    <button data-tab="report">Export Report</button>
+  </nav>
+
+  <!-- TAB 1: AUDIO STUDIO -->
+  <section class="panel active" id="tab-studio">
+    <div class="card">
+      <div class="chips" id="starterChips">
+        <button class="chip" data-starter="hi" onclick="loadStarter('hi')">Hindi Suspense</button>
+        <button class="chip" data-starter="ad" onclick="loadStarter('ad')">Hinglish Ad</button>
+        <button class="chip" data-starter="en" onclick="loadStarter('en')">Mumbai Mystery</button>
+      </div>
+      <textarea id="idea" rows="4" placeholder="Write a story idea or ad brief..."></textarea>
+
+      <div class="row-3">
+        <div>
+          <label class="lbl" for="lang">Language</label>
+          <select id="lang"></select>
+        </div>
+        <div>
+          <label class="lbl" for="style">Format</label>
+          <select id="style">
+            <option>Audio Drama</option>
+            <option>Radio Ad</option>
+            <option>Story Narration</option>
+            <option>Companion Chat</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl" for="voice">Voice</label>
+          <select id="voice"></select>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-primary" id="directBtn" onclick="directScript()" disabled>Generate Script</button>
+        <button class="btn" id="clearBtn" onclick="clearStudio()" style="display:none;">Clear</button>
+        <span class="meta" id="directStatus"></span>
+      </div>
+
+      <details>
+        <summary>Voice settings &amp; available tags</summary>
+        <div class="row-3" style="margin-top:12px;">
+          <div><label class="lbl">Pace <span id="paceVal">1.00</span></label><input id="pace" type="range" min="0.5" max="2.0" step="0.05" value="1.0" oninput="paceVal.textContent=Number(this.value).toFixed(2)" style="width:100%;" /></div>
+          <div><label class="lbl">Pitch <span id="pitchVal">0.00</span></label><input id="pitch" type="range" min="-0.5" max="0.5" step="0.05" value="0.0" oninput="pitchVal.textContent=Number(this.value).toFixed(2)" style="width:100%;" /></div>
+          <div><label class="lbl">Loudness <span id="loudVal">1.00</span></label><input id="loud" type="range" min="0.5" max="2.0" step="0.05" value="1.0" oninput="loudVal.textContent=Number(this.value).toFixed(2)" style="width:100%;" /></div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px;">
+          <input id="runQa" type="checkbox" checked /> Check transcript with Saaras STT after generating audio
+        </label>
+        <div class="tags" id="tagList"></div>
+      </details>
+    </div>
+
+    <div class="card" id="scenesCard" style="display:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+        <div class="card-title" style="margin:0;">Scenes</div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="dubLang" style="width:auto;padding:7px 10px;font-size:12.5px;"></select>
+          <button class="btn btn-sm" id="dubBtn" onclick="translateAllScenes()">Translate</button>
+          <button class="btn btn-primary" id="synthBtn" onclick="synthesizeAll()">Synthesize Audio</button>
+        </div>
+      </div>
+      <div id="scenesList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: TEST RESULTS -->
+  <section class="panel" id="tab-results">
+    <div class="stats" id="statsStrip"></div>
+
+    <div class="filter-bar">
+      <input id="q" type="search" placeholder="Search prompts or warnings..." />
+      <select id="cat"><option value="">All categories</option></select>
+      <select id="st">
+        <option value="">All results</option>
+        <option value="warn">Warnings only</option>
+        <option value="drift">Whisper drift (&gt; +2 dB)</option>
+        <option value="unrated">Unrated</option>
+      </select>
+      <button class="btn btn-sm" id="resetFiltersBtn" onclick="resetFilters()" style="display:none;">Reset</button>
+    </div>
+    <p class="meta" id="resultsCount" style="margin:-8px 0 14px;"></p>
+
+    <div class="row-2" id="clipsGrid"></div>
+
+    <div class="card" style="margin-top:20px;">
+      <details>
+        <summary>View charts &amp; take-to-take flakiness table</summary>
+        <div class="row-2" style="margin-top:16px;">
+          <div>
+            <div class="card-title">Whisper Fade (Energy Over Time)</div>
+            <canvas id="whisperChart" height="180"></canvas>
+          </div>
+          <div>
+            <div class="card-title">Average Latency by Category (ms)</div>
+            <canvas id="latencyChart" height="180"></canvas>
+          </div>
+        </div>
+        <table id="flakyTable">
+          <thead><tr><th>Prompt</th><th>Duration Range</th><th>Spread</th><th>Stability</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <!-- TAB 3: EXPORT REPORT -->
+  <section class="panel" id="tab-report">
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div>
+        <div class="card-title" style="margin-bottom:2px;">Feedback Report</div>
+        <p class="meta">Auto-generated from your 32 benchmark takes and saved listening ratings.</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" onclick="loadReport(false)">Refresh</button>
+        <a class="btn" href="/api/report/download" download="FEEDBACK_REPORT.md">Download .md</a>
+      </div>
+    </div>
+    <div class="report-box" id="reportBox">Loading report...</div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let META = null, RESULTS = [], SUMMARY = null, SCENES = [];
+let wChart = null, lChart = null;
+
+const STARTERS = {
+  hi: ["hi-IN", "Audio Drama", "एक तेज़ बारिश वाली रात में नैनीताल के पुराने गेस्ट हाउस के बाहर किसी के कदमों की आवाज़ आती है। अंदर बैठा जासूस फुसफुसाकर अपने साथी को चुप रहने को कहता है, फिर दरवाज़े पर तेज़ दस्तक होती है और वह डरकर चिल्लाता है कि खिड़की से बाहर निकलो!"],
+  ad: ["hi-IN", "Radio Ad", "Write a punchy 2-line Hinglish radio ad for a late-night chai and samosa delivery app with 10-minute delivery."],
+  en: ["en-IN", "Story Narration", "A weary radio host wraps up her 2 AM broadcast in Mumbai during the monsoon. She sighs softly, shares a whispered secret about an anonymous caller, and hears an eerie laugh on the line."],
+};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+// Tabs
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "report") loadReport(true);
+  });
+});
+
+async function init() {
+  const [meta, data] = await Promise.all([
+    fetch("/api/meta").then(r => r.json()),
+    fetch("/api/results").then(r => r.json()),
+  ]);
+  META = meta; RESULTS = data.records; SUMMARY = data.summary;
+
+  const dot = document.getElementById("apiDot");
+  if (!SUMMARY.api_connected) { dot.textContent = "Offline (no key)"; dot.classList.add("off"); }
+
+  // Studio selects
+  const langOptsHtml = Object.entries(META.languages).map(([k,v]) => `<option value="${v}">${esc(k)}</option>`).join("");
+  document.getElementById("lang").innerHTML = langOptsHtml;
+  document.getElementById("dubLang").innerHTML = langOptsHtml;
+  document.getElementById("dubLang").value = "bn-IN";
+  document.getElementById("voice").innerHTML = META.all_voice_ids.map(v => `<option value="${v}">${esc(v)}</option>`).join("");
+  document.getElementById("voice").value = META.default_voice_by_lang["hi-IN"] || "roopa_hi_companion";
+  document.getElementById("tagList").innerHTML = [...META.emotion_tags, ...META.sound_tags].map(t => `<span class="tag">${esc(t)}</span>`).join("");
+
+  // UX listeners: sync voice to language, reset state when textbox is cleared, Ctrl+Enter shortcut
+  document.getElementById("lang").addEventListener("change", (e) => {
+    const def = META.default_voice_by_lang[e.target.value];
+    if (def) document.getElementById("voice").value = def;
+  });
+
+  const ideaEl = document.getElementById("idea");
+  ideaEl.addEventListener("input", () => {
+    const val = ideaEl.value.trim();
+    document.getElementById("directBtn").disabled = !val;
+    document.getElementById("clearBtn").style.display = (val || SCENES.length) ? "inline-flex" : "none";
+    document.querySelectorAll("#starterChips .chip").forEach(c => c.classList.remove("active"));
+    if (!val) {
+      resetGeneratedScenes();
+    }
+  });
+  ideaEl.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && ideaEl.value.trim()) {
+      directScript();
+    }
+  });
+
+  // Results tab
+  const cats = [...new Set(RESULTS.map(r => r.category))].sort();
+  document.getElementById("cat").innerHTML = `<option value="">All categories</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  ["q", "cat", "st"].forEach(id => document.getElementById(id).addEventListener("input", renderClips));
+
+  renderStats();
+  renderClips();
+  renderCharts();
+}
+
+function resetGeneratedScenes() {
+  SCENES = [];
+  document.getElementById("scenesList").innerHTML = "";
+  document.getElementById("scenesCard").style.display = "none";
+  document.getElementById("directStatus").textContent = "";
+}
+
+function clearStudio() {
+  document.getElementById("idea").value = "";
+  document.querySelectorAll("#starterChips .chip").forEach(c => c.classList.remove("active"));
+  document.getElementById("directBtn").disabled = true;
+  document.getElementById("clearBtn").style.display = "none";
+  resetGeneratedScenes();
+  document.getElementById("idea").focus();
+}
+
+function loadStarter(k) {
+  const [lang, style, text] = STARTERS[k];
+  document.getElementById("lang").value = lang;
+  document.getElementById("style").value = style;
+  document.getElementById("idea").value = text;
+  document.getElementById("voice").value = META.default_voice_by_lang[lang] || "roopa_hi_companion";
+  document.querySelectorAll("#starterChips .chip").forEach(c => c.classList.toggle("active", c.dataset.starter === k));
+  document.getElementById("directBtn").disabled = false;
+  document.getElementById("clearBtn").style.display = "inline-flex";
+  resetGeneratedScenes();
+}
+
+async function directScript() {
+  const idea = document.getElementById("idea").value.trim();
+  if (!idea) return toast("Enter an idea first");
+  const btn = document.getElementById("directBtn");
+  const st = document.getElementById("directStatus");
+  btn.disabled = true; st.textContent = "Writing script...";
+  try {
+    const res = await fetch("/api/direct", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idea,
+        language_code: document.getElementById("lang").value,
+        style: document.getElementById("style").value,
+        speaker: document.getElementById("voice").value,
+      }),
+    }).then(r => r.json());
+    SCENES = res.scenes || [];
+    st.textContent = res.used_fallback ? "Used fallback splitter." : `${SCENES.length} scene(s) ready.`;
+    renderScenes();
+  } catch (e) {
+    st.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderScenes() {
+  const card = document.getElementById("scenesCard");
+  card.style.display = SCENES.length ? "block" : "none";
+  const langs = Object.values(META.languages);
+  document.getElementById("scenesList").innerHTML = SCENES.map((sc, i) => `
+    <div class="scene">
+      <div class="scene-head">
+        <strong>Scene ${i + 1}</strong>
+        <div style="display:flex;gap:8px;">
+          <select id="scSpk_${i}">${META.all_voice_ids.map(v => `<option value="${v}" ${v===sc.speaker?"selected":""}>${v}</option>`).join("")}</select>
+          <select id="scLang_${i}">${langs.map(l => `<option value="${l}" ${l===sc.language_code?"selected":""}>${l}</option>`).join("")}</select>
+        </div>
+      </div>
+      <textarea id="scTxt_${i}" rows="2" oninput="validateScenes(${i})">${esc(sc.text)}</textarea>
+      <div class="meta mono" id="scLen_${i}" style="margin-top:6px;">${sc.text.length} / 500 chars</div>
+      <div id="scOut_${i}"></div>
+    </div>
+  `).join("");
+  validateScenes();
+}
+
+function validateScenes(changedIdx) {
+  if (typeof changedIdx === "number") {
+    const el = document.getElementById(`scTxt_${changedIdx}`);
+    const lenEl = document.getElementById(`scLen_${changedIdx}`);
+    const n = el.value.length;
+    lenEl.textContent = n > 500 ? `${n} / 500 chars (too long)` : `${n} / 500 chars`;
+    lenEl.classList.toggle("err", n > 500 || n === 0);
+  }
+  const invalid = SCENES.some((_, i) => {
+    const txt = (document.getElementById(`scTxt_${i}`)?.value || "").trim();
+    return !txt || txt.length > 500;
+  });
+  document.getElementById("synthBtn").disabled = invalid || !SCENES.length;
+}
+
+async function translateAllScenes() {
+  if (!SCENES.length) return;
+  const targetLang = document.getElementById("dubLang").value;
+  const btn = document.getElementById("dubBtn");
+  btn.disabled = true; btn.textContent = "Translating...";
+  try {
+    let okCount = 0;
+    for (let i = 0; i < SCENES.length; i++) {
+      const txtEl = document.getElementById(`scTxt_${i}`);
+      const langEl = document.getElementById(`scLang_${i}`);
+      const spkEl = document.getElementById(`scSpk_${i}`);
+      const res = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: txtEl.value,
+          source_language_code: langEl.value,
+          target_language_code: targetLang,
+        }),
+      }).then(r => r.json());
+      if (res.ok) {
+        txtEl.value = res.translated_text;
+        langEl.value = targetLang;
+        if (res.suggested_speaker) spkEl.value = res.suggested_speaker;
+        validateScenes(i);
+        okCount++;
+      }
+    }
+    toast(`Translated ${okCount}/${SCENES.length} scene(s) to ${targetLang}`);
+  } catch (e) {
+    toast("Translation error");
+  } finally {
+    btn.disabled = false; btn.textContent = "Translate";
+  }
+}
+
+async function synthesizeAll() {
+  const btn = document.getElementById("synthBtn");
+  btn.disabled = true; btn.textContent = "Generating...";
+  try {
+    for (let i = 0; i < SCENES.length; i++) {
+      const out = document.getElementById(`scOut_${i}`);
+      out.innerHTML = `<p class="meta" style="margin-top:8px;">Generating audio...</p>`;
+      const res = await fetch("/api/synthesize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scene: i + 1,
+          text: document.getElementById(`scTxt_${i}`).value,
+          speaker: document.getElementById(`scSpk_${i}`).value,
+          language_code: document.getElementById(`scLang_${i}`).value,
+          pace: Number(document.getElementById("pace").value),
+          pitch: Number(document.getElementById("pitch").value),
+          loudness: Number(document.getElementById("loud").value),
+          run_qa: document.getElementById("runQa").checked,
+        }),
+      }).then(r => r.json());
+      if (!res.tts.ok) {
+        out.innerHTML = `<div class="quote warn">${esc(res.tts.error)}</div>`;
+        continue;
+      }
+      const warn = res.tts.warnings && res.tts.warnings.length
+        ? `<div class="quote warn">${esc(res.tts.warnings.join("; "))}</div>` : "";
+      const tr = res.qa && !res.qa.error
+        ? `<div class="quote">${esc(res.qa.transcript)}</div>` : "";
+      out.innerHTML = `
+        <audio controls src="${res.audio_url}"></audio>
+        <div class="meta">${res.tts.latency_ms} ms ${res.qa && !res.qa.error ? `· ${Math.round(res.qa.word_overlap_ratio*100)}% match` : ""}</div>
+        ${warn}${tr}
+      `;
+    }
+    toast("Audio ready");
+  } finally {
+    btn.disabled = false; btn.textContent = "Synthesize Audio";
+  }
+}
+
+function renderStats() {
+  const s = SUMMARY;
+  const drifts = RESULTS.filter(r => r.acoustics && r.acoustics.whisper_fade_db > 2.0).length;
+  document.getElementById("statsStrip").innerHTML = `
+    <div class="stat"><b>${s.passed}/${s.total}</b><span>Passed tests</span></div>
+    <div class="stat"><b>${s.warnings}</b><span>API warnings</span></div>
+    <div class="stat"><b>${s.p50_latency_ms} ms</b><span>Median latency</span></div>
+    <div class="stat"><b>${drifts}</b><span>Whisper drift &gt; 2 dB</span></div>
+  `;
+}
+
+function renderClips() {
+  const q = document.getElementById("q").value.toLowerCase().trim();
+  const cat = document.getElementById("cat").value;
+  const st = document.getElementById("st").value;
+
+  const list = RESULTS.filter(r => {
+    if (cat && r.category !== cat) return false;
+    if (st === "warn" && !(r.warnings && r.warnings.length)) return false;
+    if (st === "drift" && !(r.acoustics && r.acoustics.whisper_fade_db > 2.0)) return false;
+    if (st === "unrated" && r.human_rating) return false;
+    if (q && !`${r.id} ${r.text} ${r.transcript} ${(r.warnings||[]).join(" ")}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const filtered = q || cat || st;
+  document.getElementById("resetFiltersBtn").style.display = filtered ? "inline-flex" : "none";
+  document.getElementById("resultsCount").textContent = `Showing ${list.length} of ${RESULTS.length} clips`;
+
+  if (!list.length) {
+    document.getElementById("clipsGrid").innerHTML = `<div class="empty">No matching clips found. <button class="btn btn-sm" onclick="resetFilters()" style="margin-left:8px;">Reset filters</button></div>`;
+    return;
+  }
+
+  document.getElementById("clipsGrid").innerHTML = list.map(r => {
+    const a = r.acoustics || {};
+    const hasWarn = r.warnings && r.warnings.length;
+    const badge = hasWarn
+      ? `<span class="badge warn">Warning</span>`
+      : (a.whisper_fade_db > 2.0 ? `<span class="badge warn">Drift +${a.whisper_fade_db} dB</span>` : `<span class="badge ok">OK</span>`);
+    return `
+      <div class="clip-card">
+        <div class="clip-top">
+          <div class="clip-name">${esc(r.id)} <span class="meta">· take ${r.take}</span></div>
+          ${badge}
+        </div>
+        <div class="meta">${esc(r.language_code)} · ${esc(r.speaker)} · ${r.latency_ms} ms${a.ok ? ` · ${a.duration_s}s` : ""}</div>
+        ${r.audio_url ? `<audio controls preload="none" src="${r.audio_url}"></audio>` : ""}
+        <div class="quote">${esc(r.text)}</div>
+        ${hasWarn ? `<div class="quote warn">${esc(r.warnings.join("; "))}</div>` : ""}
+        <div class="rate-bar">
+          <select id="hr_${r._index}" onchange="markDirty(${r._index})">
+            <option value="" ${!r.human_rating?"selected":""}>Rate...</option>
+            <option value="Performed" ${r.human_rating==="Performed"?"selected":""}>Performed</option>
+            <option value="Weak" ${r.human_rating==="Weak"?"selected":""}>Weak</option>
+            <option value="Skipped" ${r.human_rating==="Skipped"?"selected":""}>Skipped</option>
+          </select>
+          <input id="hn_${r._index}" type="text" placeholder="Note..." value="${esc(r.notes || "")}" oninput="markDirty(${r._index})" />
+          <button class="btn btn-sm btn-save" id="sb_${r._index}" onclick="saveRate(${r._index})">Save</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function resetFilters() {
+  document.getElementById("q").value = "";
+  document.getElementById("cat").value = "";
+  document.getElementById("st").value = "";
+  renderClips();
+}
+
+function markDirty(idx) {
+  document.getElementById(`sb_${idx}`)?.classList.add("dirty");
+}
+
+async function saveRate(idx) {
+  const rating = document.getElementById(`hr_${idx}`).value;
+  const notes = document.getElementById(`hn_${idx}`).value;
+  const btn = document.getElementById(`sb_${idx}`);
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/rate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index: idx, human_rating: rating, notes }),
+    }).then(r => r.json());
+    if (res.ok) {
+      RESULTS[idx].human_rating = rating;
+      RESULTS[idx].notes = notes;
+      btn.classList.remove("dirty");
+      toast("Saved");
+    } else {
+      toast(res.error || "Failed to save");
+    }
+  } catch (e) {
+    toast("Network error saving rating");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderCharts() {
+  const whispers = RESULTS.filter(r => r.category === "whisper_fade" && r.acoustics && r.acoustics.ok);
+  if (wChart) wChart.destroy();
+  wChart = new Chart(document.getElementById("whisperChart"), {
+    type: "line",
+    data: {
+      labels: Array.from({ length: 48 }, (_, i) => `${Math.round((i / 47) * 100)}%`),
+      datasets: whispers.map((w, i) => ({
+        label: `${w.id} (+${w.acoustics.whisper_fade_db} dB)`,
+        data: w.acoustics.envelope,
+        borderColor: i === 0 ? "#f59e0b" : "#6366f1",
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.3,
+      })),
+    },
+    options: {
+      plugins: { legend: { labels: { color: "#cbd5e1" } } },
+      scales: {
+        x: { ticks: { color: "#64748b", maxTicksLimit: 5 }, grid: { display: false } },
+        y: { ticks: { color: "#64748b" }, grid: { color: "rgba(255,255,255,0.06)" }, min: 0, max: 1.05 },
+      },
+    },
+  });
+
+  const byCat = {};
+  RESULTS.forEach(r => { if (r.ok) (byCat[r.category] = byCat[r.category] || []).push(r.latency_ms); });
+  const names = Object.keys(byCat);
+  const avgs = names.map(n => Math.round(byCat[n].reduce((a,b) => a+b, 0) / byCat[n].length));
+  if (lChart) lChart.destroy();
+  lChart = new Chart(document.getElementById("latencyChart"), {
+    type: "bar",
+    data: {
+      labels: names,
+      datasets: [{ data: avgs, backgroundColor: "#f59e0b", borderRadius: 5 }],
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { display: false } },
+        y: { ticks: { color: "#64748b" }, grid: { color: "rgba(255,255,255,0.06)" } },
+      },
+    },
+  });
+
+  document.querySelector("#flakyTable tbody").innerHTML = SUMMARY.cross_take.map(ct => `
+    <tr>
+      <td class="mono">${esc(ct.id)}</td>
+      <td>${ct.duration_min_s}–${ct.duration_max_s}s</td>
+      <td>${ct.duration_spread_s}s</td>
+      <td><span class="badge ${ct.stability==='Flaky'?'err':(ct.stability==='Moderate'?'warn':'ok')}">${ct.stability}</span></td>
+    </tr>
+  `).join("");
+}
+
+async function loadReport(silent) {
+  const res = await fetch("/api/report", { method: "POST" }).then(r => r.json());
+  if (res.ok) {
+    document.getElementById("reportBox").textContent = res.markdown;
+    if (!silent) toast("Report updated");
+  }
+}
+
+init();
+</script>
+</body>
+</html>
