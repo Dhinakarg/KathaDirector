@@ -545,14 +545,19 @@ async function translateAllScenes() {
         SCENES[i].text = res.translated_text;
         SCENES[i].language_code = targetLang;
         SCENES[i].speaker = targetSpk;
-        // Clear stale audio from the previous language so users don't replay old English audio
+        // Clear stale audio from the previous language before regenerating
         const outEl = document.getElementById(`scOut_${i}`);
-        if (outEl) outEl.innerHTML = `<p class="meta" style="margin-top:8px;">Translated to ${targetLang} (${targetSpk}). Click Synthesize Audio to regenerate.</p>`;
+        if (outEl) outEl.innerHTML = `<p class="meta" style="margin-top:8px;">Translated to ${targetLang} (${targetSpk}) — generating audio...</p>`;
         validateScenes(i);
         okCount++;
       }
     }
-    toast(`Translated ${okCount}/${SCENES.length} scene(s) to ${targetLang}`);
+    if (okCount > 0) {
+      toast(`Translated ${okCount}/${SCENES.length} scene(s) to ${targetLang} — synthesizing audio...`);
+      await synthesizeAll();
+    } else {
+      toast("No scenes translated");
+    }
   } catch (e) {
     toast("Translation error");
   } finally {
