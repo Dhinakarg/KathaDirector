@@ -134,7 +134,21 @@ def generate_feedback_report(
 
 {fallback_section}
 
-## 5. Feature Suggestions
+## 5. Additional Findings — Director Model (`sarvam-105b`)
+
+While building the Audio Studio script director, we observed three reproducible behaviors on `sarvam-105b` worth flagging alongside the TTS benchmark:
+
+1. **High reasoning-token overhead on structured JSON tasks:**
+   - Even with `reasoning_effort="low"` and `max_tokens=4000`, a simple 2–4 scene Hindi JSON prompt hit `finish_reason: "length"` with `3,999 / 4,000` tokens consumed by `reasoning_tokens` and returned `content: None`.
+   - On a shorter 2-line test, `1,582 / 1,668` completion tokens (~95%) were spent in reasoning.
+2. **Malformed JSON in `json_object` mode:**
+   - With `response_format={{"type": "json_object"}}`, `sarvam-105b` occasionally returned invalid JSON syntax (e.g., `"language_code: "    : "hi-IN"`) and hallucinated a speaker ID (`"mukul_json_error"`), requiring a tolerant client-side parser and voice allowlist check.
+3. **No `reasoning_effort="none"` option:**
+   - Passing `reasoning_effort="none"` returned HTTP `400` (`Input should be 'low', 'medium' or 'high'`; `request_id`: `20261225_774c0856-4269-4188-9514-6a06c38873f5`). Allowing a non-reasoning / `"none"` mode would make low-latency structured JSON pipelines (like real-time script direction) much faster and cheaper.
+
+*(Note: part of the initial fallback was also on our app side—we hadn't set `reasoning_effort="low"`, `response_format={{"type": "json_object"}}`, or a high enough `max_tokens`—and we fixed that plus added strict speaker/language validation in `director.py`.)*
+
+## 6. Feature Suggestions
 
 - Expose structured warning codes (e.g., unsupported tag, cross-lingual voice fallback, truncation) so automated QA harnesses can categorize issues reliably.
 - Improve take-to-take consistency for rare non-verbal sound tags (`[CRY]`, `[COUGH]`) and emotion transitions (`<sad>` -> `<happy>`).

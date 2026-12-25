@@ -15,7 +15,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from tts_client import VOICES_BY_CATEGORY, get_client
+from tts_client import ALL_VOICE_IDS, VOICES_BY_CATEGORY, get_client
 
 load_dotenv()
 
@@ -78,8 +78,21 @@ def _sanitize_tags(text: str) -> str:
         tag = match.group(0).upper()
         return tag if tag in ALLOWED_TAGS else ""
 
+    # Keep only the first emotion tag if the LLM stacked multiple conflicting emotion tags
+    emotion_seen = False
+
+    def _dedupe_emotion(match: re.Match[str]) -> str:
+        nonlocal emotion_seen
+        tag = match.group(0).lower()
+        if tag in ALLOWED_EMOTION_TAGS:
+            if emotion_seen:
+                return ""
+            emotion_seen = True
+        return tag
+
     cleaned = _ANGLE_TAG_RE.sub(_keep_angle, text)
     cleaned = _SQUARE_TAG_RE.sub(_keep_square, cleaned)
+    cleaned = _ANGLE_TAG_RE.sub(_dedupe_emotion, cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
 
@@ -137,13 +150,39 @@ def _extract_json_array(raw_content: str) -> list[dict[str, Any]]:
     except json.JSONDecodeError:
         pass
 
-    # Attempt to locate the first JSON array in the text
+    # Attempt to locate the first JSON object or array in the text
+    start_obj = content.find("{")
+    end_obj = content.rfind("}")
+    if start_obj != -1 and end_obj != -1 and end_obj > start_obj:
+        try:
+            parsed_obj = json.loads(content[start_obj : end_obj + 1])
+            if isinstance(parsed_obj, dict) and isinstance(parsed_obj.get("scenes"), list):
+                return parsed_obj["scenes"]
+        except json.JSONDecodeError:
+            pass
+
     start = content.find("[")
     end = content.rfind("]")
     if start != -1 and end != -1 and end > start:
-        parsed = json.loads(content[start : end + 1])
-        if isinstance(parsed, list):
-            return parsed
+        try:
+            parsed = json.loads(content[start : end + 1])
+            if isinstance(parsed, list):
+                return parsed
+        except json.JSONDecodeError:
+            pass
+
+    # Tolerant fallback: extract individual `"text": "..."` values if JSON had minor key typos
+    texts = re.findall(r'"text"\s*:\s*"((?:[^"\\]|\\.)*)"', content)
+    if texts:
+        notes = re.findall(r'"direction_note"\s*:\s*"((?:[^"\\]|\\.)*)"', content)
+        return [
+            {
+                "scene": i + 1,
+                "text": t.replace('\\"', '"').replace("\\n", " "),
+                "direction_note": (notes[i].replace('\\"', '"') if i < len(notes) else ""),
+            }
+            for i, t in enumerate(texts)
+        ]
 
     raise ValueError("LLM response did not contain a valid JSON list of scenes.")
 
@@ -215,8 +254,10 @@ def _normalize_scenes(
 
         cleaned_text = _sanitize_tags(raw_text)
         chunks = _split_to_char_limit(cleaned_text, max_chars=MAX_LINE_CHARS)
-        speaker = str(item.get("speaker") or fallback_speaker).strip()
-        lang = str(item.get("language_code") or language_code).strip()
+        raw_speaker = str(item.get("speaker") or "").strip()
+        speaker = raw_speaker if raw_speaker in ALL_VOICE_IDS else fallback_speaker
+        raw_lang = str(item.get("language_code") or "").strip()
+        lang = raw_lang if "-" in raw_lang else language_code
         note = str(item.get("direction_note") or "").strip()
 
         for chunk in chunks:
@@ -261,38 +302,36 @@ def direct_script(
 
     llm_model = os.getenv("SARVAM_LLM_MODEL", "sarvam-105b")
     system_prompt = (
-        "You are KathaDirector, an expert Indian audio drama and ad voice director.\n"
-        "Convert the user's idea into a JSON array of 2 to 6 short spoken lines.\n"
-        "Strict rules:\n"
-        "1. Output ONLY a valid JSON array. No prose, no markdown fences.\n"
-        "2. Each element must have keys: scene (int), speaker (str), language_code (str), "
+        "You are KathaDirector, an Indian audio drama and ad voice director.\n"
+        "Output ONLY a JSON object: {\"scenes\": [...]}\n"
+        "Always write 2 to 4 short spoken lines covering the full beat.\n"
+        "Each scene object has keys: scene (int), speaker (str), language_code (str), "
         "text (str), direction_note (str).\n"
-        f"3. Every 'text' value MUST be <= {MAX_LINE_CHARS} characters including tags.\n"
-        "4. Write all Indic words in their NATIVE script (e.g., Devanagari, Tamil, Telugu, "
-        "Kannada, Malayalam, Gurmukhi, Odia). NEVER romanize Indic words. Common English brand "
-        "or tech words may stay in English.\n"
-        "5. Use ONLY these 12 expressive tags (never invent or close tags):\n"
-        f"   Emotion tags: {', '.join(ALLOWED_EMOTION_TAGS)}\n"
-        f"   Sound tags: {', '.join(ALLOWED_SOUND_TAGS)}\n"
-        "6. Choose speakers from this list when possible:\n"
-        f"{_default_voice_list_text()}\n"
+        f"- Every 'text' MUST be <= {MAX_LINE_CHARS} chars in native Indic script (never romanized).\n"
+        f"- Place at most 1 emotion tag per line (never stack two emotion tags like <whisper> <fear>). Allowed emotion tags: {', '.join(ALLOWED_EMOTION_TAGS)}\n"
+        f"- Optional sound tags: {', '.join(ALLOWED_SOUND_TAGS)}\n"
+        "- Match the emotion to the story mood (e.g., never use <happy> in a horror/suspense scene).\n"
+        "- Never use closing tags like </sad>.\n"
+        "- Example text: \"<whisper> चुप रहो... बाहर कोई है।\"\n"
     )
     user_prompt = (
-        f"Format/Style: {style}\n"
-        f"Target language_code: {language_code}\n"
-        f"Preferred default speaker: {default_speaker or DEFAULT_VOICE_BY_LANG.get(language_code, 'roopa_hi_companion')}\n"
-        f"Idea:\n{idea}\n"
+        f"Format: {style} | language_code: {language_code} | "
+        f"default speaker: {default_speaker or DEFAULT_VOICE_BY_LANG.get(language_code, 'roopa_hi_companion')}\n"
+        f"Idea: {idea}"
     )
 
     try:
-        client = get_client(timeout=60)
+        client = get_client(timeout=90)
         completion = client.chat.completions(
             model=llm_model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            temperature=0.7,
+            temperature=0.5,
+            reasoning_effort="low",
+            max_tokens=8000,
+            response_format={"type": "json_object"},
         )
 
         # Support both object and dict SDK response shapes
