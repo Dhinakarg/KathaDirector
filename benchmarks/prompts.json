@@ -1,0 +1,183 @@
+[
+  {
+    "id": "flaky_cry_01",
+    "category": "flaky_tags",
+    "language_code": "hi-IN",
+    "speaker": "roopa_hi_companion",
+    "text": "<sad> मैंने बहुत कोशिश की, पर वह अब वापस नहीं आएगा... [CRY] बस एक बार उसकी आवाज़ सुनना चाहती थी।",
+    "expected_behavior": "Audible sorrowful tone followed by a natural crying sound without speaking the word 'cry' or 'sad'.",
+    "takes": 3
+  },
+  {
+    "id": "flaky_cry_02",
+    "category": "flaky_tags",
+    "language_code": "en-IN",
+    "speaker": "chandrika_en_stories",
+    "text": "<sad> I held the letter for an hour before opening it. [CRY] She had forgiven me years ago, and I never knew.",
+    "expected_behavior": "Subdued sad delivery with a brief, non-lexical sob at [CRY] and zero tag leakage.",
+    "takes": 3
+  },
+  {
+    "id": "flaky_cough_01",
+    "category": "flaky_tags",
+    "language_code": "hi-IN",
+    "speaker": "mukul_hi_suspense",
+    "text": "इस तहखाने में इतनी धूल है कि सांस लेना मुश्किल हो रहा है। [COUGH] रुको... कोने में कुछ चमक रहा है।",
+    "expected_behavior": "Natural throat cough sound at [COUGH] without vocalizing the literal word 'cough'.",
+    "takes": 3
+  },
+  {
+    "id": "flaky_cough_02",
+    "category": "flaky_tags",
+    "language_code": "en-IN",
+    "speaker": "rustom_en_suspense",
+    "text": "The generator died right after midnight. [COUGH] That smoke isn't from the chimney, Maya. Check the stairwell.",
+    "expected_behavior": "Distinct cough sound effect mid-sentence while maintaining suspenseful pacing.",
+    "takes": 3
+  },
+  {
+    "id": "flaky_lust_01",
+    "category": "flaky_tags",
+    "language_code": "hi-IN",
+    "speaker": "simran_hi_latenight",
+    "text": "<lust> बारिश की आवाज़ सुन रहे हो? आज रात तुम्हें इतनी जल्दी जाने नहीं दूँगी... मेरे करीब आओ।",
+    "expected_behavior": "Warm, breathy, intimate tone without over-exaggeration or speaking the tag name.",
+    "takes": 3
+  },
+  {
+    "id": "flaky_lust_02",
+    "category": "flaky_tags",
+    "language_code": "en-IN",
+    "speaker": "neha_en_latenight",
+    "text": "<lust> You always pretend you aren't nervous when the lights go dim. Stay a little longer tonight.",
+    "expected_behavior": "Consistent intimate vocal warmth across both sentences without leaking 'lust'.",
+    "takes": 3
+  },
+  {
+    "id": "whisper_fade_01",
+    "category": "whisper_fade",
+    "language_code": "en-IN",
+    "speaker": "rustom_en_suspense",
+    "text": "<whisper> Stay completely still behind the teak wardrobe. The footsteps stopped just outside the balcony door, and the brass latch is turning slowly. If we breathe too loudly right now, he will hear us over the rain hitting the tin roof. Wait until the hallway lamp flickers off twice, then count softly to ten before you move a single inch toward the back stairs.",
+    "expected_behavior": "Whispered prosody holds steady from the first word through 'back stairs' without reverting to full chest voice.",
+    "takes": 1
+  },
+  {
+    "id": "whisper_fade_02",
+    "category": "whisper_fade",
+    "language_code": "hi-IN",
+    "speaker": "ratan_hi_latenight_warm",
+    "text": "<whisper> सुनो, किसी को मत बताना कि मैं आज रात फिर इस पुराने स्टेशन पर आया हूँ। प्लेटफ़ॉर्म नंबर चार पर सिर्फ़ एक पीली बत्ती जल रही है और दूर से आखिरी लोकल की सीटी सुनाई दे रही है। अगर टिकट बाबू ने पूछ लिया तो कहना कि हम सिर्फ़ बारिश थमने का इंतज़ार कर रहे हैं। थोड़ी देर यहीं बैठे रहते हैं, चुपचाप, जब तक सुबह की पहली रोशनी पहाड़ियों के पीछे से बाहर न निकल आए।",
+    "expected_behavior": "Soft whispered timbre maintained cleanly across the entire 350+ character Devanagari passage.",
+    "takes": 1
+  },
+  {
+    "id": "tag_edge_closing_01",
+    "category": "tag_edge_cases",
+    "language_code": "en-IN",
+    "speaker": "aparna_en_companion",
+    "text": "<sad> We waited at the station until the last train left. </sad> <happy> Then his taxi pulled right up to the gate!",
+    "expected_behavior": "Should not read literal closing tag '</sad>' aloud; smooth transition from sad to happy.",
+    "takes": 1
+  },
+  {
+    "id": "tag_edge_nested_01",
+    "category": "tag_edge_cases",
+    "language_code": "hi-IN",
+    "speaker": "mukul_hi_suspense",
+    "text": "<whisper><fear> दरवाज़े के नीचे से परछाई हिल रही है... कोई बाहर खड़ा है और उसने मेरा नाम लिया।",
+    "expected_behavior": "Handle adjacent/nested <whisper><fear> gracefully without crashing or leaking either tag name.",
+    "takes": 1
+  },
+  {
+    "id": "tag_edge_unclosed_01",
+    "category": "tag_edge_cases",
+    "language_code": "en-IN",
+    "speaker": "shubh_enhi_companion",
+    "text": "<angry Why is the refund still pending after fourteen business days? Nobody picks up the helpline! [SIGH] Let's try again.",
+    "expected_behavior": "Malformed unclosed angle tag should not hang the request or trigger silent audio loss; check for leakage.",
+    "takes": 1
+  },
+  {
+    "id": "invalid_tag_yawn_01",
+    "category": "invalid_tags",
+    "language_code": "en-IN",
+    "speaker": "neha_en_latenight",
+    "text": "It is past three in the morning and we still have two slides left. [YAWN] Maybe we should call it a night.",
+    "expected_behavior": "Unsupported tag [YAWN] should ideally be ignored or emit a warning rather than reading 'yawn' verbatim.",
+    "takes": 1
+  },
+  {
+    "id": "invalid_tag_close_laugh_01",
+    "category": "invalid_tags",
+    "language_code": "hi-IN",
+    "speaker": "roopa_hi_companion",
+    "text": "तुमने सच में चाय में नमक डाल दिया? [LAUGH] अरे भाई, मैं तो मज़ाक कर रही थी! [/LAUGH]",
+    "expected_behavior": "Opening [LAUGH] triggers laughter; invalid closing tag [/LAUGH] should not be spoken aloud.",
+    "takes": 1
+  },
+  {
+    "id": "regional_odia_fallback_01",
+    "category": "regional_fallback",
+    "language_code": "od-IN",
+    "speaker": "roopa_hi_companion",
+    "text": "<happy> ନମସ୍କାର! ଆଜି ଭୁବନେଶ୍ୱରରେ ପାଗ ବହୁତ ସୁନ୍ଦର ଅଛି। ଆପଣଙ୍କ ଦିନ ଶୁଭ ହେଉ।",
+    "expected_behavior": "Test Odia (od-IN) script rendering using a Hindi Pro voice fallback; log warnings and intelligibility.",
+    "takes": 1
+  },
+  {
+    "id": "regional_malayalam_fallback_01",
+    "category": "regional_fallback",
+    "language_code": "ml-IN",
+    "speaker": "gokul_ta_narration",
+    "text": "<whisper> രാത്രി വൈകിയതോടെ കൊച്ചിയിലെ കടൽത്തീരം പൂർണ്ണമായും നിശ്ശബ്ദമായി. ആരൊക്കെയോ അകലെ നിന്ന് വിളിക്കുന്നുണ്ട്.",
+    "expected_behavior": "Test Malayalam (ml-IN) script rendering using a Tamil Pro voice fallback; inspect accent and warnings.",
+    "takes": 1
+  },
+  {
+    "id": "regional_telugu_01",
+    "category": "regional_native",
+    "language_code": "te-IN",
+    "speaker": "kavitha_te_narration",
+    "text": "<happy> నమస్కారం! గోదావరి తీరంలో సూర్యోదయం చూస్తే మనసు చాలా ప్రశాంతంగా ఉంటుంది.",
+    "expected_behavior": "Crisp Telugu prosody and natural happy inflection with Kavitha narration voice.",
+    "takes": 1
+  },
+  {
+    "id": "regional_tamil_01",
+    "category": "regional_native",
+    "language_code": "ta-IN",
+    "speaker": "aravind_ta_suspense",
+    "text": "<fear> அந்தப் பழைய வீட்டின் கதவு தானாகத் திறந்தது. உள்ளே இருந்து யாரோ நடந்து வரும் சத்தம் கேட்டது.",
+    "expected_behavior": "Tense Tamil suspense delivery without dropping syllables or speaking 'fear'.",
+    "takes": 1
+  },
+  {
+    "id": "regional_kannada_marathi_01",
+    "category": "regional_native",
+    "language_code": "kn-IN",
+    "speaker": "suchitra_kn_narration",
+    "text": "<confused> ಈ ದಾರಿ ಮೈಸೂರಿಗೆ ಹೋಗುತ್ತದೆಯೇ? ನಾವು ಈಗಾಗಲೇ ಎರಡು ಬಾರಿ ಇದೇ ಮರವನ್ನು ದಾಟಿದ್ದೇವೆ.",
+    "expected_behavior": "Natural interrogative Kannada intonation matching the <confused> tag.",
+    "takes": 1
+  },
+  {
+    "id": "codemixed_hi_en_01",
+    "category": "code_mixed",
+    "language_code": "hi-IN",
+    "speaker": "shubh_enhi_companion",
+    "text": "<happy> बधाई हो! आपका order confirm हो गया है। हमारा delivery partner शाम 6:30 PM तक live tracking link भेजेगा।",
+    "expected_behavior": "Seamless switching between Devanagari Hindi and English product terms without awkward pauses.",
+    "takes": 1
+  },
+  {
+    "id": "indian_names_dates_numbers_01",
+    "category": "normalization",
+    "language_code": "mr-IN",
+    "speaker": "mrunal_mr_narration",
+    "text": "डॉ. देशमुख आणि श्रीमती कुलकर्णी यांची बैठक 26/01/2027 रोजी सकाळी 10:15 वाजता, ₹1,45,000 च्या बजेटवर होईल.",
+    "expected_behavior": "Accurate Marathi pronunciation of honorifics, Indian surnames, DD/MM/YYYY date, time, and lakh-formatted INR amount.",
+    "takes": 1
+  }
+]
+

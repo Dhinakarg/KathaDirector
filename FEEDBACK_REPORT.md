@@ -1,0 +1,83 @@
+# KathaDirector — Beta Tester Feedback Report
+
+## 1. Environment
+
+- **Project:** KathaDirector (Sarvam Year-End Hackathon — Beta Testers Track)
+- **Model Evaluated:** Sarvam's latest TTS model
+- **Director Model:** Sarvam 105B
+- **QA / Verification Model:** Saaras Speech-to-Text
+- **SDK Version:** `sarvamai==0.1.54a1`
+- **Python Version:** 3.10+
+- **Client Timeout:** `90` seconds
+- **Input Limit Enforced:** `<= 500` characters per request (including tags)
+
+## 2. Summary Metrics
+
+| Metric | Value |
+| --- | --- |
+| Total takes evaluated | 32 |
+| Successful TTS calls | 32 |
+| Failed TTS calls | 0 |
+| Takes with API warnings | 2 |
+| Takes with STT tag leakage | 0 |
+| Average TTS latency | 1898 ms |
+| Min / Max TTS latency | 1223 ms / 4007 ms |
+| Average Saaras word overlap | 91.83% |
+
+## 3. Detailed Test Log & Reproducible Issues
+
+| ID | Take | Category | Speaker | Language | `request_id` | Audio Clip | Latency (ms) | Warnings | STT Leak | Human Rating | Observed vs Expected |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `flaky_cry_01` | 1 | `flaky_tags` | `roopa_hi_companion` | `hi-IN` | `20261224_86e739e1-4638-4fae-ba52-761e5e09a581` | `flaky_cry_01_take1.wav` | 2305 | none | NO | _Performed / Weak / Skipped_ | Audible sorrowful tone followed by a natural crying sound without speaking the word 'cry' or 'sad'. |
+| `flaky_cry_01` | 2 | `flaky_tags` | `roopa_hi_companion` | `hi-IN` | `20261224_1239f307-5227-412f-a9d0-083610db38e6` | `flaky_cry_01_take2.wav` | 1614 | none | NO | _Performed / Weak / Skipped_ | Audible sorrowful tone followed by a natural crying sound without speaking the word 'cry' or 'sad'. |
+| `flaky_cry_01` | 3 | `flaky_tags` | `roopa_hi_companion` | `hi-IN` | `20261224_a7b518a0-038e-4dd9-961e-5db9bb2c4bf7` | `flaky_cry_01_take3.wav` | 2007 | none | NO | _Performed / Weak / Skipped_ | Audible sorrowful tone followed by a natural crying sound without speaking the word 'cry' or 'sad'. |
+| `flaky_cry_02` | 1 | `flaky_tags` | `chandrika_en_stories` | `en-IN` | `20261224_8f4ca682-d6e3-4304-bace-9310d36b74b5` | `flaky_cry_02_take1.wav` | 2219 | none | NO | _Performed / Weak / Skipped_ | Subdued sad delivery with a brief, non-lexical sob at [CRY] and zero tag leakage. |
+| `flaky_cry_02` | 2 | `flaky_tags` | `chandrika_en_stories` | `en-IN` | `20261224_0524e7de-f503-43ca-b8f9-e82f2339749d` | `flaky_cry_02_take2.wav` | 1930 | none | NO | _Performed / Weak / Skipped_ | Subdued sad delivery with a brief, non-lexical sob at [CRY] and zero tag leakage. |
+| `flaky_cry_02` | 3 | `flaky_tags` | `chandrika_en_stories` | `en-IN` | `20261224_5983ae1e-9aaa-4e50-9073-7892c8843198` | `flaky_cry_02_take3.wav` | 3467 | none | NO | _Performed / Weak / Skipped_ | Subdued sad delivery with a brief, non-lexical sob at [CRY] and zero tag leakage. |
+| `flaky_cough_01` | 1 | `flaky_tags` | `mukul_hi_suspense` | `hi-IN` | `20261224_8301cae8-e818-4cb6-be33-021ed8057c8e` | `flaky_cough_01_take1.wav` | 1684 | none | NO | _Performed / Weak / Skipped_ | Natural throat cough sound at [COUGH] without vocalizing the literal word 'cough'. |
+| `flaky_cough_01` | 2 | `flaky_tags` | `mukul_hi_suspense` | `hi-IN` | `20261224_8fcac3e7-4b5f-46ed-9265-9ce57997eedd` | `flaky_cough_01_take2.wav` | 1651 | none | NO | _Performed / Weak / Skipped_ | Natural throat cough sound at [COUGH] without vocalizing the literal word 'cough'. |
+| `flaky_cough_01` | 3 | `flaky_tags` | `mukul_hi_suspense` | `hi-IN` | `20261224_c19f5e69-3ba1-402b-a06b-4c34931c7836` | `flaky_cough_01_take3.wav` | 1751 | none | NO | _Performed / Weak / Skipped_ | Natural throat cough sound at [COUGH] without vocalizing the literal word 'cough'. |
+| `flaky_cough_02` | 1 | `flaky_tags` | `rustom_en_suspense` | `en-IN` | `20261224_dfdda9a8-b8ad-4f30-a48f-7a72f1152303` | `flaky_cough_02_take1.wav` | 2290 | none | NO | _Performed / Weak / Skipped_ | Distinct cough sound effect mid-sentence while maintaining suspenseful pacing. |
+| `flaky_cough_02` | 2 | `flaky_tags` | `rustom_en_suspense` | `en-IN` | `20261224_c694bf3a-90a2-4604-8b18-c125cda7d303` | `flaky_cough_02_take2.wav` | 1520 | none | NO | _Performed / Weak / Skipped_ | Distinct cough sound effect mid-sentence while maintaining suspenseful pacing. |
+| `flaky_cough_02` | 3 | `flaky_tags` | `rustom_en_suspense` | `en-IN` | `20261224_8f892d49-826b-4753-9585-9825304290dc` | `flaky_cough_02_take3.wav` | 1592 | none | NO | _Performed / Weak / Skipped_ | Distinct cough sound effect mid-sentence while maintaining suspenseful pacing. |
+| `flaky_lust_01` | 1 | `flaky_tags` | `simran_hi_latenight` | `hi-IN` | `20261224_53685ec3-4d1c-4d71-b8dc-db4effd72687` | `flaky_lust_01_take1.wav` | 1454 | none | NO | _Performed / Weak / Skipped_ | Warm, breathy, intimate tone without over-exaggeration or speaking the tag name. |
+| `flaky_lust_01` | 2 | `flaky_tags` | `simran_hi_latenight` | `hi-IN` | `20261224_471a0313-2704-45b5-852c-422fe3a851b0` | `flaky_lust_01_take2.wav` | 1588 | none | NO | _Performed / Weak / Skipped_ | Warm, breathy, intimate tone without over-exaggeration or speaking the tag name. |
+| `flaky_lust_01` | 3 | `flaky_tags` | `simran_hi_latenight` | `hi-IN` | `20261224_af2db543-df5f-4b67-a7f9-9ab40fce0c07` | `flaky_lust_01_take3.wav` | 1480 | none | NO | _Performed / Weak / Skipped_ | Warm, breathy, intimate tone without over-exaggeration or speaking the tag name. |
+| `flaky_lust_02` | 1 | `flaky_tags` | `neha_en_latenight` | `en-IN` | `20261224_01aaeedd-e173-4765-8209-0fc7ee73dda3` | `flaky_lust_02_take1.wav` | 1669 | none | NO | _Performed / Weak / Skipped_ | Consistent intimate vocal warmth across both sentences without leaking 'lust'. |
+| `flaky_lust_02` | 2 | `flaky_tags` | `neha_en_latenight` | `en-IN` | `20261224_6df6f9c5-e410-4e15-b0d8-1db12637e8d3` | `flaky_lust_02_take2.wav` | 1738 | none | NO | _Performed / Weak / Skipped_ | Consistent intimate vocal warmth across both sentences without leaking 'lust'. |
+| `flaky_lust_02` | 3 | `flaky_tags` | `neha_en_latenight` | `en-IN` | `20261224_66e16ce4-c2b1-4fcb-b275-c9139e71839d` | `flaky_lust_02_take3.wav` | 1649 | none | NO | _Performed / Weak / Skipped_ | Consistent intimate vocal warmth across both sentences without leaking 'lust'. |
+| `whisper_fade_01` | 1 | `whisper_fade` | `rustom_en_suspense` | `en-IN` | `20261224_36c9b59d-46e4-4e70-b007-49054e93edf4` | `whisper_fade_01_take1.wav` | 4007 | none | NO | _Performed / Weak / Skipped_ | Whispered prosody holds steady from the first word through 'back stairs' without reverting to full chest voice. |
+| `whisper_fade_02` | 1 | `whisper_fade` | `ratan_hi_latenight_warm` | `hi-IN` | `20261224_5d902d19-0f66-4374-95e2-458f1778a9ef` | `whisper_fade_02_take1.wav` | 3577 | none | NO | _Performed / Weak / Skipped_ | Soft whispered timbre maintained cleanly across the entire 350+ character Devanagari passage. |
+| `tag_edge_closing_01` | 1 | `tag_edge_cases` | `aparna_en_companion` | `en-IN` | `20261224_811b8e4e-d979-4710-842b-70c3ff9fb0d9` | `tag_edge_closing_01_take1.wav` | 1504 | none | NO | _Performed / Weak / Skipped_ | Should not read literal closing tag '</sad>' aloud; smooth transition from sad to happy. |
+| `tag_edge_nested_01` | 1 | `tag_edge_cases` | `mukul_hi_suspense` | `hi-IN` | `20261224_ed10f6f6-22ff-4764-b0ab-cf8cc124a2e3` | `tag_edge_nested_01_take1.wav` | 1358 | conflicting tags '<whisper> <fear>' resolved to '<fear>' | NO | _Performed / Weak / Skipped_ | Handle adjacent/nested <whisper><fear> gracefully without crashing or leaking either tag name. |
+| `tag_edge_unclosed_01` | 1 | `tag_edge_cases` | `shubh_enhi_companion` | `en-IN` | `20261224_4de9b26e-0feb-463e-b7fb-f2ef2c31bf08` | `tag_edge_unclosed_01_take1.wav` | 1513 | '<angry' was resolved to '<angry>' | NO | _Performed / Weak / Skipped_ | Malformed unclosed angle tag should not hang the request or trigger silent audio loss; check for leakage. |
+| `invalid_tag_yawn_01` | 1 | `invalid_tags` | `neha_en_latenight` | `en-IN` | `20261224_0e2adba0-f718-443d-a14a-78cd192d3608` | `invalid_tag_yawn_01_take1.wav` | 2237 | none | NO | _Performed / Weak / Skipped_ | Unsupported tag [YAWN] should ideally be ignored or emit a warning rather than reading 'yawn' verbatim. |
+| `invalid_tag_close_laugh_01` | 1 | `invalid_tags` | `roopa_hi_companion` | `hi-IN` | `20261224_8db41fd3-70dd-4378-bce3-6d3b490f4ca0` | `invalid_tag_close_laugh_01_take1.wav` | 1549 | none | NO | _Performed / Weak / Skipped_ | Opening [LAUGH] triggers laughter; invalid closing tag [/LAUGH] should not be spoken aloud. |
+| `regional_odia_fallback_01` | 1 | `regional_fallback` | `roopa_hi_companion` | `od-IN` | `20261224_5615047f-7736-4bfa-8585-29e4a85c88da` | `regional_odia_fallback_01_take1.wav` | 1223 | none | NO | _Performed / Weak / Skipped_ | Test Odia (od-IN) script rendering using a Hindi Pro voice fallback; log warnings and intelligibility. |
+| `regional_malayalam_fallback_01` | 1 | `regional_fallback` | `gokul_ta_narration` | `ml-IN` | `20261224_bcc747e6-35bc-4fd3-838e-82e1780f1f9f` | `regional_malayalam_fallback_01_take1.wav` | 1883 | none | NO | _Performed / Weak / Skipped_ | Test Malayalam (ml-IN) script rendering using a Tamil Pro voice fallback; inspect accent and warnings. |
+| `regional_telugu_01` | 1 | `regional_native` | `kavitha_te_narration` | `te-IN` | `20261224_3c15783e-df47-4a27-8252-014411847d63` | `regional_telugu_01_take1.wav` | 1445 | none | NO | _Performed / Weak / Skipped_ | Crisp Telugu prosody and natural happy inflection with Kavitha narration voice. |
+| `regional_tamil_01` | 1 | `regional_native` | `aravind_ta_suspense` | `ta-IN` | `20261224_20a85193-d19f-441e-b1e4-deb185ce39de` | `regional_tamil_01_take1.wav` | 1512 | none | NO | _Performed / Weak / Skipped_ | Tense Tamil suspense delivery without dropping syllables or speaking 'fear'. |
+| `regional_kannada_marathi_01` | 1 | `regional_native` | `suchitra_kn_narration` | `kn-IN` | `20261224_fe698e22-dfe9-45ba-80c3-4cd86c834f35` | `regional_kannada_marathi_01_take1.wav` | 1491 | none | NO | _Performed / Weak / Skipped_ | Natural interrogative Kannada intonation matching the <confused> tag. |
+| `codemixed_hi_en_01` | 1 | `code_mixed` | `shubh_enhi_companion` | `hi-IN` | `20261224_9814e55d-5a89-4e17-9b89-c9ef1b16d6c3` | `codemixed_hi_en_01_take1.wav` | 1630 | none | NO | _Performed / Weak / Skipped_ | Seamless switching between Devanagari Hindi and English product terms without awkward pauses. |
+| `indian_names_dates_numbers_01` | 1 | `normalization` | `mrunal_mr_narration` | `mr-IN` | `20261224_69b76795-5140-4af2-a355-8ce77542a1a8` | `indian_names_dates_numbers_01_take1.wav` | 2198 | none | NO | _Performed / Weak / Skipped_ | Accurate Marathi pronunciation of honorifics, Indian surnames, DD/MM/YYYY date, time, and lakh-formatted INR amount. |
+
+## 4. Regional Voice Fallback Observations (Odia / Malayalam)
+
+- **od-IN — `regional_odia_fallback_01` (`roopa_hi_companion`):**
+  - Status / `request_id`: `OK` / `20261224_5615047f-7736-4bfa-8585-29e4a85c88da`
+  - Audio clip: `regional_odia_fallback_01_take1.wav`
+  - Warnings returned: `none`
+  - Accent, script fidelity, and dropped syllables: _add listening notes_
+- **ml-IN — `regional_malayalam_fallback_01` (`gokul_ta_narration`):**
+  - Status / `request_id`: `OK` / `20261224_bcc747e6-35bc-4fd3-838e-82e1780f1f9f`
+  - Audio clip: `regional_malayalam_fallback_01_take1.wav`
+  - Warnings returned: `none`
+  - Accent, script fidelity, and dropped syllables: _add listening notes_
+
+## 5. Feature Suggestions
+
+- Expose structured warning codes (e.g., unsupported tag, cross-lingual voice fallback, truncation) so automated QA harnesses can categorize issues reliably.
+- Improve take-to-take consistency for rare non-verbal sound tags (`[CRY]`, `[COUGH]`) and emotion transitions (`<sad>` -> `<happy>`).
+- Maintain `<whisper>` prosody evenly across longer 300–450 character passages without drifting back to full voice.
+- Add dedicated native voices for Odia (`od-IN`) and Malayalam (`ml-IN`) to complement the existing regional narration lineup.
+- Provide an optional strict-tag validation flag that strips or rejects unknown/closing tags instead of reading them aloud.
