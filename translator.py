@@ -50,7 +50,8 @@ def translate_scene_text(
             source_language_code=source_language_code or "auto",
             target_language_code=target_language_code,
             model=model,
-            mode="modern-colloquial",
+            mode="formal",
+            output_script="fully-native",
         )
         translated_body = (
             str(response.get("translated_text", "") or "")
@@ -66,3 +67,4 @@ def translate_scene_text(
     except Exception as exc:
         logger.exception("Translation failed (%s -> %s): %s", source_language_code, target_language_code, exc)
         return {"ok": False, "translated_text": raw, "error": f"{type(exc).__name__}: {exc}"}
+

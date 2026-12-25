@@ -491,7 +491,7 @@ function renderScenes() {
         <strong>Scene ${i + 1}</strong>
         <div style="display:flex;gap:8px;">
           <select id="scSpk_${i}">${META.all_voice_ids.map(v => `<option value="${v}" ${v===sc.speaker?"selected":""}>${v}</option>`).join("")}</select>
-          <select id="scLang_${i}">${langs.map(l => `<option value="${l}" ${l===sc.language_code?"selected":""}>${l}</option>`).join("")}</select>
+          <select id="scLang_${i}" onchange="const d=META.default_voice_by_lang[this.value]; if(d) document.getElementById('scSpk_${i}').value=d; SCENES[${i}].language_code=this.value;">${langs.map(l => `<option value="${l}" ${l===sc.language_code?"selected":""}>${l}</option>`).join("")}</select>
         </div>
       </div>
       <textarea id="scTxt_${i}" rows="2" oninput="validateScenes(${i})">${esc(sc.text)}</textarea>
@@ -540,7 +540,14 @@ async function translateAllScenes() {
       if (res.ok) {
         txtEl.value = res.translated_text;
         langEl.value = targetLang;
-        if (res.suggested_speaker) spkEl.value = res.suggested_speaker;
+        const targetSpk = res.suggested_speaker || META.default_voice_by_lang[targetLang] || spkEl.value;
+        spkEl.value = targetSpk;
+        SCENES[i].text = res.translated_text;
+        SCENES[i].language_code = targetLang;
+        SCENES[i].speaker = targetSpk;
+        // Clear stale audio from the previous language so users don't replay old English audio
+        const outEl = document.getElementById(`scOut_${i}`);
+        if (outEl) outEl.innerHTML = `<p class="meta" style="margin-top:8px;">Translated to ${targetLang} (${targetSpk}). Click Synthesize Audio to regenerate.</p>`;
         validateScenes(i);
         okCount++;
       }
