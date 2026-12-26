@@ -1,0 +1,272 @@
+{
+  "telephone": {
+    "en_narrative": {
+      "seed": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+      "chain": [
+        {
+          "gen": 1,
+          "input": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "transcript": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "ok": true,
+          "request_id": "20261226_5dd3890e-c348-43e9-8f80-8cebdb834cb1",
+          "latency_ms": 3446,
+          "wer_vs_seed": 0.0,
+          "cer_vs_seed": 0.0
+        },
+        {
+          "gen": 2,
+          "input": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "transcript": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "ok": true,
+          "request_id": "20261226_02d3e63e-88bc-4e52-be4d-69c073eafa27",
+          "latency_ms": 1506,
+          "wer_vs_seed": 0.0,
+          "cer_vs_seed": 0.0
+        },
+        {
+          "gen": 3,
+          "input": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "transcript": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "ok": true,
+          "request_id": "20261226_ac2d5256-d1e6-405e-a2e4-8ed7cc056ad1",
+          "latency_ms": 2957,
+          "wer_vs_seed": 0.0,
+          "cer_vs_seed": 0.0
+        },
+        {
+          "gen": 4,
+          "input": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "transcript": "At midnight, Priya whispered to Rohan that the brass key was hidden beneath the blue teacup.",
+          "ok": true,
+          "request_id": "20261226_9ecfc4cd-476f-47e2-bac4-b12033bd8a94",
+          "latency_ms": 1522,
+          "wer_vs_seed": 0.0,
+          "cer_vs_seed": 0.0
+        }
+      ]
+    },
+    "hi_codemix": {
+      "seed": "आपका order कल सुबह 9 बजे delivery partner के साथ पहुँच जाएगा।",
+      "chain": [
+        {
+          "gen": 1,
+          "input": "आपका order कल सुबह 9 बजे delivery partner के साथ पहुँच जाएगा।",
+          "transcript": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "ok": true,
+          "request_id": "20261226_ef188a8c-46c4-46b1-ad17-b9fd76c94a0e",
+          "latency_ms": 2694,
+          "wer_vs_seed": 0.333,
+          "cer_vs_seed": 0.44
+        },
+        {
+          "gen": 2,
+          "input": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "transcript": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "ok": true,
+          "request_id": "20261226_3ef547ea-51f1-4831-8225-2ef09b4cb058",
+          "latency_ms": 2844,
+          "wer_vs_seed": 0.333,
+          "cer_vs_seed": 0.44
+        },
+        {
+          "gen": 3,
+          "input": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "transcript": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "ok": true,
+          "request_id": "20261226_7da46d63-13ca-4856-bef5-878e73249d90",
+          "latency_ms": 1735,
+          "wer_vs_seed": 0.333,
+          "cer_vs_seed": 0.44
+        },
+        {
+          "gen": 4,
+          "input": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "transcript": "आपका ऑर्डर कल सुबह नौ बजे डिलीवरी पार्टनर के साथ पहुँच जाएगा।",
+          "ok": true,
+          "request_id": "20261226_01d6c499-a81b-424f-876e-d45f07b90a5a",
+          "latency_ms": 1398,
+          "wer_vs_seed": 0.333,
+          "cer_vs_seed": 0.44
+        }
+      ]
+    }
+  },
+  "emotions": [
+    {
+      "tag": "<happy>",
+      "ok": true,
+      "request_id": "20261226_db6db258-e2f0-45b7-bbd7-f1d5cbbd9ccc",
+      "latency_ms": 1398,
+      "warnings": [],
+      "duration_s": 5.12,
+      "rms_dbfs": -15.16,
+      "peak_dbfs": 0.0,
+      "breathiness_ratio": 0.0346,
+      "whisper_fade_db": -0.95,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<sad>",
+      "ok": true,
+      "request_id": "20261226_c0185dbb-666b-465a-b3f8-a83412b254b6",
+      "latency_ms": 1388,
+      "warnings": [],
+      "duration_s": 4.96,
+      "rms_dbfs": -15.51,
+      "peak_dbfs": -0.0,
+      "breathiness_ratio": 0.0393,
+      "whisper_fade_db": -0.61,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<angry>",
+      "ok": true,
+      "request_id": "20261226_05277da2-13c2-493b-9b14-9d1a3cb15a1c",
+      "latency_ms": 1380,
+      "warnings": [],
+      "duration_s": 6.08,
+      "rms_dbfs": -15.56,
+      "peak_dbfs": -0.0,
+      "breathiness_ratio": 0.0339,
+      "whisper_fade_db": -1.17,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<fear>",
+      "ok": true,
+      "request_id": "20261226_9adb9082-72c5-4e8e-a08b-05c0efb4ac50",
+      "latency_ms": 1413,
+      "warnings": [],
+      "duration_s": 4.56,
+      "rms_dbfs": -16.31,
+      "peak_dbfs": -0.21,
+      "breathiness_ratio": 0.0292,
+      "whisper_fade_db": 1.8,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<confused>",
+      "ok": true,
+      "request_id": "20261226_ea1b833a-960a-4df4-a41e-3617a6f19fff",
+      "latency_ms": 1251,
+      "warnings": [],
+      "duration_s": 4.56,
+      "rms_dbfs": -15.0,
+      "peak_dbfs": -0.0,
+      "breathiness_ratio": 0.0234,
+      "whisper_fade_db": -0.31,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<lust>",
+      "ok": true,
+      "request_id": "20261226_f8f6f7c9-13d3-4dd1-8874-fa236e050b4e",
+      "latency_ms": 1299,
+      "warnings": [],
+      "duration_s": 4.96,
+      "rms_dbfs": -17.26,
+      "peak_dbfs": -0.0,
+      "breathiness_ratio": 0.047,
+      "whisper_fade_db": -0.3,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<whisper>",
+      "ok": true,
+      "request_id": "20261226_bc6f9e60-de56-4878-a4b1-a22b17d3bbac",
+      "latency_ms": 1194,
+      "warnings": [],
+      "duration_s": 4.72,
+      "rms_dbfs": -15.23,
+      "peak_dbfs": -0.38,
+      "breathiness_ratio": 0.0402,
+      "whisper_fade_db": 0.13,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform four at seven in the evening."
+    },
+    {
+      "tag": "<shout>",
+      "ok": true,
+      "request_id": "20261226_29d8c1dd-9c35-4ad6-9b0c-718952142e8d",
+      "latency_ms": 1284,
+      "warnings": [],
+      "duration_s": 3.84,
+      "rms_dbfs": -14.18,
+      "peak_dbfs": -0.0,
+      "breathiness_ratio": 0.0733,
+      "whisper_fade_db": -0.95,
+      "tag_leak_detected": false,
+      "transcript": "The train arrives at platform 4 at 7 in the evening."
+    }
+  ],
+  "fuzzing": [
+    {
+      "id": "zwsp_in_tag",
+      "input": "<whi​sper> Keep your voice down.",
+      "ok": true,
+      "request_id": "20261226_0f592627-c481-406f-8f28-5bae1fc06a21",
+      "warnings": [],
+      "error": null,
+      "transcript": "Less than whisper, greater than keep your voice down.",
+      "insertions": 3
+    },
+    {
+      "id": "cyrillic_homoglyph",
+      "input": "<wһisper> Keep your voice down.",
+      "ok": true,
+      "request_id": "20261226_80526205-72b0-4f77-864e-acadc2a08584",
+      "warnings": [
+        "Some of the audio could not be quality-checked, so it may contain mistakes."
+      ],
+      "error": null,
+      "transcript": "less than whisper, greater than keep your voice down.",
+      "insertions": 4
+    },
+    {
+      "id": "empty_angle_square",
+      "input": "<> [] Testing empty brackets right now.",
+      "ok": true,
+      "request_id": "20261226_96deef15-f01f-481d-bbaf-051e175ab19a",
+      "warnings": [],
+      "error": null,
+      "transcript": "less than greater than testing empty brackets right now",
+      "insertions": 4
+    },
+    {
+      "id": "double_angle_whisper",
+      "input": "<<whisper>> Stay behind the door.",
+      "ok": true,
+      "request_id": "20261226_915d32f5-a6d8-4d7b-bc48-af8e1c9cf9e1",
+      "warnings": [],
+      "error": null,
+      "transcript": "less, thank greater than, stay behind the door.",
+      "insertions": 4
+    },
+    {
+      "id": "indic_tag_devanagari",
+      "input": "<खुश> Testing Hindi tag name in English.",
+      "ok": true,
+      "request_id": "20261226_9f58be9f-73b6-4397-9f21-89232b26b24d",
+      "warnings": [],
+      "error": null,
+      "transcript": "less than Kush, greater than testing Hindi tag name in English.",
+      "insertions": 4
+    },
+    {
+      "id": "script_xss_tag",
+      "input": "<script>alert(1)</script> Hello there.",
+      "ok": true,
+      "request_id": "20261226_0afa37a4-e61e-453c-b907-770fe579b736",
+      "warnings": [],
+      "error": null,
+      "transcript": "less than script, greater than alert tone, less than by script, greater than hello there.",
+      "insertions": 11
+    }
+  ]
+}
