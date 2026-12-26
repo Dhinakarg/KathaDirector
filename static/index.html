@@ -712,8 +712,8 @@ function renderStats() {
   const drifts = RESULTS.filter(r => r.acoustics && r.acoustics.whisper_fade_db > 2.0).length;
   document.getElementById("statsStrip").innerHTML = `
     <div class="stat"><b>${s.avg_qa_score}/100</b><span>Avg QA score</span></div>
-    <div class="stat"><b>${s.warnings}</b><span>API warnings</span></div>
-    <div class="stat"><b>${s.ml_anomalies}</b><span>ML anomalies</span></div>
+    <div class="stat"><b>${s.avg_rtf}x</b><span>Avg RTF (lower = faster)</span></div>
+    <div class="stat"><b>${(s.avg_wer * 100).toFixed(1)}%</b><span>Avg WER (excl. code-mix)</span></div>
     <div class="stat"><b>${drifts}</b><span>Whisper drift &gt; 2 dB</span></div>
   `;
 }
@@ -757,7 +757,7 @@ function renderClips() {
           <div class="clip-name">${esc(r.id)} <span class="meta">· take ${r.take}</span></div>
           ${badge}
         </div>
-        <div class="meta">${esc(r.language_code)} · ${esc(r.speaker)} · ${r.latency_ms} ms${a.ok ? ` · ${a.duration_s}s` : ""}</div>
+        <div class="meta">${esc(r.language_code)} · ${esc(r.speaker)} · ${r.latency_ms} ms${a.ok ? ` · ${a.duration_s}s` : ""}${r.rtf != null ? ` · RTF ${r.rtf}` : ""} · WER ${((r.wer ?? 0)*100).toFixed(0)}%${r.insertions ? ` (+${r.insertions} ins)` : ""}</div>
         ${r.audio_url ? `<audio controls preload="none" src="${r.audio_url}"></audio>` : ""}
         <div class="quote">${esc(r.text)}</div>
         ${hasWarn ? `<div class="quote warn">${esc(r.warnings.join("; "))}</div>` : ""}

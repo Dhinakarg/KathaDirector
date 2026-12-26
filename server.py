@@ -33,7 +33,7 @@ from director import (
     direct_script,
 )
 from ml_qa import score_records
-from qa_checker import check_audio
+from qa_checker import check_audio, compute_wer_cer
 from shield import shield_text
 from translator import translate_scene_text
 from tts_client import (
@@ -85,6 +85,12 @@ def _enrich_records(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
         else:
             item["acoustics"] = {"ok": False, "error": "Clip not found"}
             item["audio_url"] = None
+
+        # Industry-standard RTF & WER/CER/S-D-I metrics (0 API credits)
+        dur = item["acoustics"].get("duration_s", 0.0) if item["acoustics"].get("ok") else 0.0
+        item["rtf"] = round((float(item.get("latency_ms", 0)) / 1000.0) / dur, 3) if dur > 0 else None
+        wer_info = compute_wer_cer(str(item.get("text", "")), str(item.get("transcript", "")))
+        item.update(wer_info)
         enriched.append(item)
 
     score_records(enriched)
@@ -95,6 +101,12 @@ def _enrich_records(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
     p95 = lat_sorted[min(len(lat_sorted) - 1, int(len(lat_sorted) * 0.95))] if lat_sorted else 0
 
     overlaps = [float(r.get("word_overlap_ratio", 0.0)) for r in enriched if r.get("ok")]
+    rtfs = [float(r["rtf"]) for r in enriched if r.get("rtf") is not None]
+    wers = [
+        float(r.get("wer", 0.0))
+        for r in enriched
+        if r.get("ok") and r.get("category") not in {"code_mixed", "normalization"}
+    ]
     qa_scores = [int(r.get("qa_score", 0)) for r in enriched if r.get("ok")]
     ml_anomalies = sum(1 for r in enriched if r.get("ml_anomaly_score", 0) > 55)
     summary = {
@@ -109,6 +121,8 @@ def _enrich_records(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
         "max_latency_ms": max(latencies) if latencies else 0,
         "p50_latency_ms": p50,
         "p95_latency_ms": p95,
+        "avg_rtf": round(sum(rtfs) / len(rtfs), 3) if rtfs else 0.0,
+        "avg_wer": round(sum(wers) / len(wers), 3) if wers else 0.0,
         "avg_overlap": round(sum(overlaps) / len(overlaps), 3) if overlaps else 0.0,
         "avg_qa_score": int(round(sum(qa_scores) / len(qa_scores))) if qa_scores else 0,
         "ml_anomalies": ml_anomalies,

@@ -100,6 +100,64 @@ def compute_word_overlap(input_text: str, transcript: str) -> float:
     return round(overlap, 3)
 
 
+def _edit_alignment(ref: list[str], hyp: list[str]) -> tuple[int, int, int]:
+    """Return (substitutions, deletions, insertions) via Levenshtein DP."""
+    m, n = len(ref), len(hyp)
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    for i in range(m + 1):
+        dp[i][0] = i
+    for j in range(n + 1):
+        dp[0][j] = j
+
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            cost = 0 if ref[i - 1] == hyp[j - 1] else 1
+            dp[i][j] = min(
+                dp[i - 1][j] + 1,          # deletion
+                dp[i][j - 1] + 1,          # insertion
+                dp[i - 1][j - 1] + cost,   # substitution / match
+            )
+
+    subs = dels = ins = 0
+    i, j = m, n
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and ref[i - 1] == hyp[j - 1] and dp[i][j] == dp[i - 1][j - 1]:
+            i -= 1
+            j -= 1
+        elif i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + 1:
+            subs += 1
+            i -= 1
+            j -= 1
+        elif i > 0 and dp[i][j] == dp[i - 1][j] + 1:
+            dels += 1
+            i -= 1
+        else:
+            ins += 1
+            j -= 1
+    return subs, dels, ins
+
+
+def compute_wer_cer(input_text: str, transcript: str) -> dict[str, Any]:
+    """Compute standard WER, CER, and word-level (S/D/I) counts."""
+    ref_words = _tokenize(strip_tags(input_text))
+    hyp_words = _tokenize(transcript)
+    subs, dels, ins = _edit_alignment(ref_words, hyp_words)
+    wer = (subs + dels + ins) / max(1, len(ref_words))
+
+    ref_chars = list("".join(ref_words))
+    hyp_chars = list("".join(hyp_words))
+    c_subs, c_dels, c_ins = _edit_alignment(ref_chars, hyp_chars)
+    cer = (c_subs + c_dels + c_ins) / max(1, len(ref_chars))
+
+    return {
+        "wer": round(wer, 3),
+        "cer": round(cer, 3),
+        "substitutions": subs,
+        "deletions": dels,
+        "insertions": ins,
+    }
+
+
 def check_audio(
     wav_path: str,
     original_text: str,
