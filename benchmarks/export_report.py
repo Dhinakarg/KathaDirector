@@ -148,7 +148,27 @@ While building the Audio Studio script director, we observed three reproducible 
 
 *(Note: part of the initial fallback was also on our app side—we hadn't set `reasoning_effort="low"`, `response_format={{"type": "json_object"}}`, or a high enough `max_tokens`—and we fixed that plus added strict speaker/language validation in `director.py`.)*
 
-## 6. Feature Suggestions
+## 6. Deep Probe Discoveries (Undocumented TTS Behaviors)
+
+A 13-probe surgical suite (`benchmarks/deep_probe.py`) uncovered 5 previously undocumented behaviors:
+
+1. **Hidden server-side semantic tag aliasing (`unlisted_excited`, `request_id`: `20261226_b3531cc2-7e94-4bd6-af44-6e1eb4a35c3b`):**
+   - `<excited>` silently resolved to `<happy>` (`'excited' tag was resolved to '<happy>'`).
+   - `[GIGGLE]` silently resolved to `[LAUGH]` (`'GIGGLE' tag was resolved to '[LAUGH]'`).
+   - In contrast, `[YAWN]` returned `warnings: []` and leaked `"You're on."` into audio — the alias dictionary covers some unlisted tags but misses others.
+2. **Symmetric A/B proof of strict `last-tag-wins` conflict resolution:**
+   - `<whisper><sad>` → `<sad>` (`2.64s`, `20261226_34996d5a-3fd8-47dc-bfdc-8cf0ae963c18`) vs. `<sad><whisper>` → `<whisper>` (`3.52s`, `+33%` longer, `20261226_bf75f0ce-e6c4-4601-a7f8-a1bbd3ffe3f5`).
+   - `<happy><angry>` → `<angry>` (`2.72s`, `20261226_1606c202-f5b6-4f49-974d-a5aa9c646840`) vs. `<angry><happy>` → `<happy>` (`3.04s`, `20261226_826e44b5-6882-4ae1-9c7b-b5b5dab5c39e`).
+3. **TTS ↔ sync Saaras STT 30-second duration mismatch (`bound_500_hi`):**
+   - A valid 500-char Devanagari prompt (`1,292` UTF-8 bytes) succeeded on TTS (`48.74s` audio, `20261226_99f419e9-f6da-4ba6-bc3d-bca5b481ff49`) but **failed HTTP `400` on sync Saaras STT** (`Audio duration exceeds the maximum limit of 30 seconds`; `20261226_5bf49d59-969e-4c4f-8655-5a53b5eedd91`).
+   - Teams building TTS → sync STT QA pipelines must chunk Indic text below ~300–350 chars or use the batch STT API.
+4. **Exact linear `pace` scaling with slow-pace prosody break:**
+   - `pace=0.5` produced `8.27s` (`20261226_11a2a9e0-3b20-4065-b890-3883d4b73e24`) vs. `pace=2.0` at `2.07s` (`20261226_78e3319b-f874-43d1-8550-bcf3131f7dd0`) — an exact **`3.995×`** ratio (`4.0×` expected).
+   - At `pace=0.5`, Saaras split the sentence (`"minimum speaking pace. Boundary right now."`), indicating a mid-clause pause artifact at extreme slow speeds.
+5. **Case-insensitive tags & cross-lingual `bn-IN`/`gu-IN` sound tags passed cleanly:**
+   - `<WHISPER>`, `[laugh]`, Bengali `[LAUGH]` (`bimal_bn_suspense`, `20261226_2e6f7684-bd6e-4880-8d6f-7c4981697c8c`), and Gujarati `[CRY]` (`pooja_gu_conversational`, `20261226_881e7439-8af7-45a8-bd69-ab0f95a2726c`) all returned `ok: True`, `warnings: []`, and clean transcripts.
+
+## 7. Feature Suggestions
 
 - Expose structured warning codes (e.g., unsupported tag, cross-lingual voice fallback, truncation) so automated QA harnesses can categorize issues reliably.
 - Improve take-to-take consistency for rare non-verbal sound tags (`[CRY]`, `[COUGH]`) and emotion transitions (`<sad>` -> `<happy>`).
