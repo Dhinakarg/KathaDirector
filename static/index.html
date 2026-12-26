@@ -233,8 +233,8 @@
         <button class="chip" data-starter="hi" onclick="loadStarter('hi')">Hindi Suspense</button>
         <button class="chip" data-starter="ad" onclick="loadStarter('ad')">Hinglish Ad</button>
         <button class="chip" data-starter="en" onclick="loadStarter('en')">Mumbai Mystery</button>
+        <button class="chip" id="micBtn" onclick="toggleMicRecord()">🎙️ Speak Brief</button>
         <label class="chip" style="cursor:pointer;">Upload Script (Doc AI)<input type="file" id="docUpload" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" hidden onchange="importDocFile(this)" /></label>
-        <label class="chip" style="cursor:pointer;">Voice Brief (Dictate)<input type="file" id="audioUpload" accept="audio/*" hidden onchange="dictateAudioFile(this)" /></label>
       </div>
       <textarea id="idea" rows="4" placeholder="Write a story idea or ad brief..."></textarea>
 
@@ -638,29 +638,72 @@ async function importDocFile(input) {
   }
 }
 
-async function dictateAudioFile(input) {
-  const file = input.files?.[0];
-  if (!file) return;
+let mediaRecorder = null, micChunks = [], micStream = null;
+
+async function toggleMicRecord() {
+  const btn = document.getElementById("micBtn");
   const st = document.getElementById("directStatus");
-  st.textContent = `Transcribing ${file.name} with Dictate...`;
+
+  // Stop if already recording
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    btn.textContent = "🎙️ Speak Brief";
+    btn.classList.remove("active");
+    return;
+  }
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    st.textContent = "Microphone not supported in this browser.";
+    return;
+  }
+
   try {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("language_code", document.getElementById("lang").value);
-    const res = await fetch("/api/dictate", { method: "POST", body: fd }).then(r => r.json());
-    if (res.ok) {
-      document.getElementById("idea").value = res.text;
-      document.getElementById("directBtn").disabled = false;
-      document.getElementById("clearBtn").style.display = "inline-flex";
-      st.textContent = "Transcribed voice brief";
-      toast("Voice brief ready");
-    } else {
-      st.textContent = res.error || "Dictate failed";
-    }
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micChunks = [];
+    const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+    mediaRecorder = mime ? new MediaRecorder(micStream, { mimeType: mime }) : new MediaRecorder(micStream);
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) micChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = async () => {
+      micStream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(micChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+      if (!blob.size) {
+        st.textContent = "No audio captured — try again.";
+        return;
+      }
+      st.textContent = "Transcribing with Sarvam Dictate...";
+      btn.disabled = true;
+      try {
+        const fd = new FormData();
+        const ext = (blob.type || "").includes("ogg") ? "ogg" : ((blob.type || "").includes("mp4") ? "mp4" : "webm");
+        fd.append("file", blob, `mic_brief.${ext}`);
+        fd.append("language_code", document.getElementById("lang").value);
+        const res = await fetch("/api/dictate", { method: "POST", body: fd }).then(r => r.json());
+        if (res.ok) {
+          document.getElementById("idea").value = res.text;
+          document.getElementById("directBtn").disabled = false;
+          document.getElementById("clearBtn").style.display = "inline-flex";
+          st.textContent = "Transcribed from mic";
+          toast("Voice brief ready");
+        } else {
+          st.textContent = res.error || "Dictate failed";
+        }
+      } catch (e) {
+        st.textContent = "Dictate request failed";
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    mediaRecorder.start();
+    btn.textContent = "⏹ Stop Recording";
+    btn.classList.add("active");
+    st.textContent = "Listening... click Stop when done.";
   } catch (e) {
-    st.textContent = "Dictate error";
-  } finally {
-    input.value = "";
+    st.textContent = "Microphone permission denied.";
   }
 }
 
