@@ -25,13 +25,16 @@ from starlette.routing import Route
 
 from audio_metrics import analyze_wav, compute_cross_take_stats
 from benchmarks.export_report import generate_feedback_report
+from doc_voice import dictate_audio_bytes, parse_script_document
 from director import (
     ALLOWED_EMOTION_TAGS,
     ALLOWED_SOUND_TAGS,
     DEFAULT_VOICE_BY_LANG,
     direct_script,
 )
+from ml_qa import score_records
 from qa_checker import check_audio
+from shield import shield_text
 from translator import translate_scene_text
 from tts_client import (
     ALL_VOICE_IDS,
@@ -84,12 +87,16 @@ def _enrich_records(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
             item["audio_url"] = None
         enriched.append(item)
 
+    score_records(enriched)
+
     latencies = [r.get("latency_ms", 0) for r in enriched if r.get("ok") and r.get("latency_ms", 0) > 0]
     lat_sorted = sorted(latencies)
     p50 = lat_sorted[len(lat_sorted) // 2] if lat_sorted else 0
     p95 = lat_sorted[min(len(lat_sorted) - 1, int(len(lat_sorted) * 0.95))] if lat_sorted else 0
 
     overlaps = [float(r.get("word_overlap_ratio", 0.0)) for r in enriched if r.get("ok")]
+    qa_scores = [int(r.get("qa_score", 0)) for r in enriched if r.get("ok")]
+    ml_anomalies = sum(1 for r in enriched if r.get("ml_anomaly_score", 0) > 55)
     summary = {
         "total": len(enriched),
         "passed": sum(1 for r in enriched if r.get("ok")),
@@ -103,6 +110,8 @@ def _enrich_records(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]]
         "p50_latency_ms": p50,
         "p95_latency_ms": p95,
         "avg_overlap": round(sum(overlaps) / len(overlaps), 3) if overlaps else 0.0,
+        "avg_qa_score": int(round(sum(qa_scores) / len(qa_scores))) if qa_scores else 0,
+        "ml_anomalies": ml_anomalies,
         "api_connected": bool(os.getenv("SARVAM_API_KEY")),
         "cross_take": compute_cross_take_stats(enriched),
     }
@@ -171,16 +180,51 @@ async def api_translate(request: Request) -> JSONResponse:
     return JSONResponse(res)
 
 
+async def api_shield(request: Request) -> JSONResponse:
+    body = await request.json()
+    text = str(body.get("text", ""))
+    max_chars = int(body.get("max_chars", MAX_TTS_CHARS))
+    return JSONResponse(shield_text(text, max_chars=max_chars))
+
+
+async def api_dictate(request: Request) -> JSONResponse:
+    form = await request.form()
+    upload = form.get("file")
+    language_code = str(form.get("language_code", "hi-IN")).strip()
+    if upload is None or not hasattr(upload, "read"):
+        return JSONResponse({"ok": False, "error": "No audio file uploaded."}, status_code=400)
+    raw = await upload.read()
+    filename = getattr(upload, "filename", "brief.wav") or "brief.wav"
+    res = dictate_audio_bytes(raw, filename=filename, language_code=language_code)
+    return JSONResponse(res)
+
+
+async def api_import_doc(request: Request) -> JSONResponse:
+    form = await request.form()
+    upload = form.get("file")
+    language_code = str(form.get("language_code", "hi-IN")).strip()
+    if upload is None or not hasattr(upload, "read"):
+        return JSONResponse({"ok": False, "error": "No document uploaded."}, status_code=400)
+    raw = await upload.read()
+    filename = getattr(upload, "filename", "script.pdf") or "script.pdf"
+    res = parse_script_document(raw, filename=filename, language_code=language_code)
+    return JSONResponse(res)
+
+
 async def api_synthesize(request: Request) -> JSONResponse:
     body = await request.json()
-    text = str(body.get("text", "")).strip()
+    raw_text = str(body.get("text", "")).strip()
     language_code = str(body.get("language_code", "hi-IN")).strip()
     speaker = str(body.get("speaker", "roopa_hi_companion")).strip()
     pace = float(body.get("pace", 1.0))
     pitch = float(body.get("pitch", 0.0))
     loudness = float(body.get("loudness", 1.0))
     run_qa = bool(body.get("run_qa", True))
+    use_shield = bool(body.get("use_shield", True))
     scene_num = int(body.get("scene", 1))
+
+    shield_info = shield_text(raw_text, max_chars=MAX_TTS_CHARS) if use_shield else None
+    text = shield_info["shielded"] if shield_info else raw_text
 
     TMP_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     filename = f"studio_scene_{scene_num}_{os.urandom(3).hex()}.wav"
@@ -210,6 +254,7 @@ async def api_synthesize(request: Request) -> JSONResponse:
             "tts": tts,
             "qa": qa,
             "acoustics": acoustics,
+            "shield": shield_info,
             "audio_url": audio_url,
         }
     )
@@ -255,6 +300,9 @@ routes = [
     Route("/api/rate", api_rate, methods=["POST"]),
     Route("/api/direct", api_direct, methods=["POST"]),
     Route("/api/translate", api_translate, methods=["POST"]),
+    Route("/api/shield", api_shield, methods=["POST"]),
+    Route("/api/dictate", api_dictate, methods=["POST"]),
+    Route("/api/import-doc", api_import_doc, methods=["POST"]),
     Route("/api/synthesize", api_synthesize, methods=["POST"]),
     Route("/api/report", api_report, methods=["POST"]),
     Route("/api/report/download", api_report_download),

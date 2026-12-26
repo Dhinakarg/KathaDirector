@@ -233,6 +233,8 @@
         <button class="chip" data-starter="hi" onclick="loadStarter('hi')">Hindi Suspense</button>
         <button class="chip" data-starter="ad" onclick="loadStarter('ad')">Hinglish Ad</button>
         <button class="chip" data-starter="en" onclick="loadStarter('en')">Mumbai Mystery</button>
+        <label class="chip" style="cursor:pointer;">Upload Script (Doc AI)<input type="file" id="docUpload" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" hidden onchange="importDocFile(this)" /></label>
+        <label class="chip" style="cursor:pointer;">Voice Brief (Dictate)<input type="file" id="audioUpload" accept="audio/*" hidden onchange="dictateAudioFile(this)" /></label>
       </div>
       <textarea id="idea" rows="4" placeholder="Write a story idea or ad brief..."></textarea>
 
@@ -271,6 +273,9 @@
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px;">
           <input id="runQa" type="checkbox" checked /> Check transcript with Saaras STT after generating audio
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:6px;">
+          <input id="useShield" type="checkbox" checked /> Preflight Tag Shield (strip invalid/conflicting tags before TTS)
         </label>
         <div class="tags" id="tagList"></div>
       </details>
@@ -584,6 +589,7 @@ async function synthesizeAll() {
           pitch: Number(document.getElementById("pitch").value),
           loudness: Number(document.getElementById("loud").value),
           run_qa: document.getElementById("runQa").checked,
+          use_shield: document.getElementById("useShield").checked,
         }),
       }).then(r => r.json());
       if (!res.tts.ok) {
@@ -606,13 +612,65 @@ async function synthesizeAll() {
   }
 }
 
+async function importDocFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const st = document.getElementById("directStatus");
+  st.textContent = `Parsing ${file.name}...`;
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("language_code", document.getElementById("lang").value);
+    const res = await fetch("/api/import-doc", { method: "POST", body: fd }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById("idea").value = res.text;
+      document.getElementById("directBtn").disabled = false;
+      document.getElementById("clearBtn").style.display = "inline-flex";
+      st.textContent = `Imported from ${file.name}`;
+      toast("Script imported");
+    } else {
+      st.textContent = res.error || "Import failed";
+    }
+  } catch (e) {
+    st.textContent = "Document import error";
+  } finally {
+    input.value = "";
+  }
+}
+
+async function dictateAudioFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const st = document.getElementById("directStatus");
+  st.textContent = `Transcribing ${file.name} with Dictate...`;
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("language_code", document.getElementById("lang").value);
+    const res = await fetch("/api/dictate", { method: "POST", body: fd }).then(r => r.json());
+    if (res.ok) {
+      document.getElementById("idea").value = res.text;
+      document.getElementById("directBtn").disabled = false;
+      document.getElementById("clearBtn").style.display = "inline-flex";
+      st.textContent = "Transcribed voice brief";
+      toast("Voice brief ready");
+    } else {
+      st.textContent = res.error || "Dictate failed";
+    }
+  } catch (e) {
+    st.textContent = "Dictate error";
+  } finally {
+    input.value = "";
+  }
+}
+
 function renderStats() {
   const s = SUMMARY;
   const drifts = RESULTS.filter(r => r.acoustics && r.acoustics.whisper_fade_db > 2.0).length;
   document.getElementById("statsStrip").innerHTML = `
-    <div class="stat"><b>${s.passed}/${s.total}</b><span>Passed tests</span></div>
+    <div class="stat"><b>${s.avg_qa_score}/100</b><span>Avg QA score</span></div>
     <div class="stat"><b>${s.warnings}</b><span>API warnings</span></div>
-    <div class="stat"><b>${s.p50_latency_ms} ms</b><span>Median latency</span></div>
+    <div class="stat"><b>${s.ml_anomalies}</b><span>ML anomalies</span></div>
     <div class="stat"><b>${drifts}</b><span>Whisper drift &gt; 2 dB</span></div>
   `;
 }
@@ -644,8 +702,12 @@ function renderClips() {
     const a = r.acoustics || {};
     const hasWarn = r.warnings && r.warnings.length;
     const badge = hasWarn
-      ? `<span class="badge warn">Warning</span>`
-      : (a.whisper_fade_db > 2.0 ? `<span class="badge warn">Drift +${a.whisper_fade_db} dB</span>` : `<span class="badge ok">OK</span>`);
+      ? `<span class="badge warn">QA ${r.qa_score ?? 0} · Warning</span>`
+      : (r.ml_anomaly_score > 55
+        ? `<span class="badge err">QA ${r.qa_score ?? 0} · Anomaly</span>`
+        : (a.whisper_fade_db > 2.0
+          ? `<span class="badge warn">QA ${r.qa_score ?? 0} · Drift +${a.whisper_fade_db} dB</span>`
+          : `<span class="badge ok">QA ${r.qa_score ?? 0}</span>`));
     return `
       <div class="clip-card">
         <div class="clip-top">
