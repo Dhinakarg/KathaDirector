@@ -78,18 +78,33 @@ def _save_pcm_as_wav(pcm_bytes: bytes, sample_rate: int = 16000) -> tuple[str | 
     return filename, duration_s
 
 
-def _transcribe_wav(wav_path: Path) -> str:
+def _measure_pcm_dbfs(pcm_bytes: bytes) -> float:
+    """Return RMS energy in dBFS for 16-bit mono PCM bytes."""
+    if not pcm_bytes or len(pcm_bytes) < 2:
+        return -100.0
+    import numpy as np
+
+    samples = np.frombuffer(pcm_bytes[: len(pcm_bytes) - (len(pcm_bytes) % 2)], dtype=np.int16).astype(np.float32)
+    if samples.size == 0:
+        return -100.0
+    rms = float(np.sqrt(np.mean((samples / 32768.0) ** 2)))
+    if rms <= 1e-7:
+        return -100.0
+    return round(20.0 * float(np.log10(rms)), 1)
+
+
+def _transcribe_wav(wav_path: Path) -> tuple[str, str | None]:
     """Best-effort Saaras STT transcription for voice-only agent replies."""
     if not os.getenv("SARVAM_API_KEY"):
-        return ""
+        return "", "SARVAM_API_KEY not set"
     try:
         from qa_checker import check_audio
 
         qa = check_audio(wav_path=str(wav_path), original_text="", language_code="en-IN")
-        return str(qa.get("transcript") or "").strip()
+        return str(qa.get("transcript") or "").strip(), qa.get("error")
     except Exception as exc:
         logger.warning("Saaras transcription of Voice Agent audio failed: %s", exc)
-        return ""
+        return "", f"{type(exc).__name__}: {exc}"
 
 
 async def run_pitch_agent_turn(
@@ -236,27 +251,40 @@ async def run_pitch_agent_turn(
                 pass
 
         audio_bytes = bytes(reply_audio or greeting_audio)
+        rms_db = _measure_pcm_dbfs(audio_bytes)
         wav_filename, duration_s = _save_pcm_as_wav(audio_bytes, sample_rate=detected_sr)
         audio_url = f"/api/audio/tmp/{wav_filename}" if wav_filename else None
 
         chosen = transcript_bot_parts or reply_parts or greeting_parts
         reply = " ".join(p.strip() for p in chosen if p.strip()).strip()
-        if not reply and wav_filename:
-            reply = await asyncio.to_thread(_transcribe_wav, TMP_AUDIO_DIR / wav_filename)
+        stt_error = None
+        if not reply and wav_filename and rms_db > -60.0:
+            reply, stt_error = await asyncio.to_thread(_transcribe_wav, TMP_AUDIO_DIR / wav_filename)
 
         latency_ms = round((time.perf_counter() - t0) * 1000)
-        ok = bool(reply or audio_url)
+        ok = bool(reply or (audio_url and rms_db > -60.0))
+        err = None
+        if not ok:
+            if rms_db <= -60.0:
+                err = (
+                    f"Voice Agent sent {duration_s}s of digital silence (rms={rms_db} dBFS, {audio_chunks} chunks). "
+                    "In CALL mode it streams silence while waiting for caller audio; try setting "
+                    "SARVAM_VOICE_AGENT_INTERACTION_TYPE=chat in Render if your agent supports text chat."
+                )
+            else:
+                err = stt_error or f"No reply received (audio_chunks={audio_chunks})."
         return {
             "ok": ok,
             "reply": reply or None,
-            "audio_url": audio_url,
+            "audio_url": audio_url if rms_db > -60.0 else None,
             "duration_s": duration_s,
+            "rms_db": rms_db,
             "sample_rate": detected_sr,
             "app_id": cfg_meta["app_id"],
             "interaction_id": agent.get_interaction_id(),
             "latency_ms": latency_ms,
             "audio_chunks": audio_chunks,
-            "error": None if ok else f"No reply received (audio_chunks={audio_chunks}).",
+            "error": err,
         }
     except Exception as exc:
         logger.warning("Sarvam Voice Agent turn failed: %s", exc)

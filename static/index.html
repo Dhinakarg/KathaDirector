@@ -611,6 +611,7 @@ async function askPitchAgent() {
       stEl.textContent = [
         res.latency_ms ? `${res.latency_ms}ms` : "",
         res.duration_s ? `${res.duration_s}s audio` : "",
+        typeof res.rms_db === "number" ? `${res.rms_db} dBFS` : "",
         res.audio_chunks ? `${res.audio_chunks} chunks` : "",
       ].filter(Boolean).join(" · ");
     } else {
