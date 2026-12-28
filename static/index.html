@@ -235,6 +235,24 @@
         <button class="chip" data-starter="en" onclick="loadStarter('en')">Mumbai Mystery</button>
         <button class="chip" id="micBtn" onclick="toggleMicRecord()">🎙️ Speak Brief</button>
         <label class="chip" style="cursor:pointer;">Upload Script (Doc AI)<input type="file" id="docUpload" accept=".pdf,.png,.jpg,.jpeg,.txt,.md" hidden onchange="importDocFile(this)" /></label>
+        <button class="chip" id="vaToggleBtn" onclick="togglePitchPanel()">Pitch Assistant (Voice Agent)</button>
+      </div>
+      <div id="vaPanel" style="display:none;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <strong style="font-size:13px;">Sarvam Voice Agent — Pitch Assistant</strong>
+          <span class="meta mono" id="vaMeta"></span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="vaInput" type="text" placeholder="Describe a rough idea (e.g. spooky Hindi horror on a midnight train)..." style="flex:1;min-width:220px;" onkeydown="if(event.key==='Enter') askPitchAgent()" />
+          <button class="btn btn-primary btn-sm" id="vaSendBtn" onclick="askPitchAgent()">Ask Agent</button>
+        </div>
+        <div id="vaOut" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:var(--card);border:1px solid var(--border);font-size:13px;line-height:1.5;">
+          <div id="vaReply"></div>
+          <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+            <button class="btn btn-sm" onclick="usePitchReply()">Use in Script Box</button>
+            <span class="meta" id="vaStatus"></span>
+          </div>
+        </div>
       </div>
       <textarea id="idea" rows="4" placeholder="Write a story idea or ad brief..."></textarea>
 
@@ -398,6 +416,9 @@ async function init() {
   document.getElementById("dubLang").value = "bn-IN";
   document.getElementById("voice").innerHTML = META.all_voice_ids.map(v => `<option value="${v}">${esc(v)}</option>`).join("");
   document.getElementById("voice").value = META.default_voice_by_lang["hi-IN"] || "roopa_hi_companion";
+  const va = META.voice_agent || {};
+  const vaMetaEl = document.getElementById("vaMeta");
+  if (vaMetaEl) vaMetaEl.textContent = va.app_id ? `agent: ${va.app_id}` : "";
   const dirModels = META.director_models || { "sarvam-105b": "Sarvam 105B (default)" };
   document.getElementById("dirModel").innerHTML = Object.entries(dirModels).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
   document.getElementById("tagList").innerHTML = [...META.emotion_tags, ...META.sound_tags].map(t => `<span class="tag">${esc(t)}</span>`).join("");
@@ -547,6 +568,59 @@ async function prismAutoTag(i) {
   } finally {
     btn.disabled = false;
   }
+}
+
+let LAST_VA_REPLY = "";
+
+function togglePitchPanel() {
+  const p = document.getElementById("vaPanel");
+  const open = p.style.display === "none";
+  p.style.display = open ? "block" : "none";
+  document.getElementById("vaToggleBtn").classList.toggle("active", open);
+  if (open) document.getElementById("vaInput").focus();
+}
+
+async function askPitchAgent() {
+  const msg = document.getElementById("vaInput").value.trim();
+  if (!msg) return;
+  const btn = document.getElementById("vaSendBtn");
+  const out = document.getElementById("vaOut");
+  const replyEl = document.getElementById("vaReply");
+  const stEl = document.getElementById("vaStatus");
+  btn.disabled = true; btn.textContent = "Thinking...";
+  out.style.display = "block"; replyEl.textContent = "Connecting to Sarvam Voice Agent..."; stEl.textContent = "";
+  try {
+    const res = await fetch("/api/voice-agent/pitch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg }),
+    }).then(r => r.json());
+    if (res.ok && res.reply) {
+      LAST_VA_REPLY = res.reply;
+      replyEl.textContent = res.reply;
+      stEl.textContent = res.latency_ms ? `${res.latency_ms}ms` : "";
+    } else {
+      LAST_VA_REPLY = "";
+      replyEl.textContent = res.error || "Voice Agent unavailable (set SARVAM_VOICE_AGENT_API_KEY in env).";
+      stEl.textContent = "";
+    }
+  } catch (e) {
+    LAST_VA_REPLY = "";
+    replyEl.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "Ask Agent";
+  }
+}
+
+function usePitchReply() {
+  if (!LAST_VA_REPLY) return;
+  const ideaEl = document.getElementById("idea");
+  ideaEl.value = LAST_VA_REPLY;
+  document.getElementById("directBtn").disabled = false;
+  document.getElementById("clearBtn").style.display = "inline-flex";
+  document.getElementById("vaPanel").style.display = "none";
+  document.getElementById("vaToggleBtn").classList.remove("active");
+  toast("Brief copied to script box");
 }
 
 function validateScenes(changedIdx) {
