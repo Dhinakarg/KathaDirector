@@ -1,48 +1,113 @@
 # KathaDirector
 
-**Expressive AI Audio Drama & Ad Studio + Automated TTS Stress-Testing Harness**  
-Built for the Sarvam Year-End Hackathon (Beta Testers track).
+**Expressive AI Audio Studio & Automated TTS QA Lab**  
+Built for the **Sarvam Year-End Hackathon** (*Beta Testers Track*).
 
-KathaDirector turns raw story beats or ad briefs into directed, native-script audio scenes and runs automated adversarial benchmarks against **Sarvam's latest TTS model** to surface latency, API warnings, tag leakage, and regional fallback behavior.
+KathaDirector turns raw story beats, spoken ideas, or uploaded scripts into directed, expressive audio across **10 Indian languages + Indian English** — and pairs the studio with a **67-clip automated QA & red-team lab** that catches silent tag leaks, acoustic whisper fade, reasoning-token blowups, and tag-smuggling edge cases on **Sarvam's latest TTS model**.
 
-## Architecture
+> **Full Beta-Tester Report:** See [`FEEDBACK_REPORT.md`](FEEDBACK_REPORT.md) for every reproducible `request_id`, WAV clip reference, acoustic metric, and API recommendation.
 
-KathaDirector orchestrates three Sarvam AI capabilities end to end:
+---
 
-1. **Sarvam 105B (`director.py`)** — Converts a raw idea into a JSON list of short (`<= 450` char), native-script scenes directed strictly with the 12 supported emotion/sound tags, with a deterministic fallback chunker if the LLM call fails or returns invalid JSON.
-2. **Sarvam's latest TTS model (`tts_client.py`)** — Synthesizes each scene with `timeout=90`, enforces the `<= 500` character limit, records wall-clock latency, captures `request_id` and `warnings`, decodes base64 WAV output, and optionally stitches clips via `pydub` (falling back gracefully to individual clips when `ffmpeg` is unavailable).
-3. **Saaras Speech-to-Text (`qa_checker.py`)** — Transcribes generated WAV clips back to text to detect literal tag leakage and calculate a word-overlap score against the cleaned script.
+## Why KathaDirector?
 
-## Folder Structure
+Expressive TTS fails in subtle ways that HTTP `200 OK` and empty `warnings: []` never catch:
+- Unsupported or closing tags (`[YAWN]`, `[/LAUGH]`) silently read aloud as real words.
+- Long `<whisper>` passages drift `+3 dB` louder mid-clip back to full voice.
+- Malformed or homoglyph tags read `<` and `>` aloud as *"less than … greater than"*.
+- `sarvam-105b` can burn `95–99%` of its completion budget in reasoning tokens on simple structured JSON prompts.
+
+KathaDirector closes the loop in one app: **Direct → Sanitize (`shield.py`) → Translate → Synthesize → Verify (Saaras STT + DSP + ML QA) → Export Evidence**.
+
+---
+
+## 6 Sarvam AI Products — Genuinely Wired End to End
+
+| Sarvam Product | Module | What It Powers |
+| --- | --- | --- |
+| **Sarvam 105B** | `director.py` | Turns raw ideas into `<= 450`-char native-script scenes with strict emotion/sound tags, speaker validation, and deterministic fallback |
+| **Sarvam's Latest TTS Model** | `tts_client.py` | Expressive synthesis (`<= 500` chars, `timeout=90`), 18 voices across 4 categories, `request_id` & `warnings` capture |
+| **Saaras Speech-to-Text** | `qa_checker.py` | Automated back-transcription for tag-leakage detection, `WER`/`CER`, and S/D/I word-alignment scoring |
+| **Mayura Translate** | `translator.py` | Native-script translation (`mode="formal"`, `output_script="fully-native"`) with automatic voice sync & re-synthesis |
+| **Sarvam Dictate** | `doc_voice.py` | 1-click browser `MediaRecorder` mic dictation straight into the script box |
+| **Document AI** | `doc_voice.py` | Parses uploaded script documents directly into synthesizable scenes |
+
+---
+
+## Zero-Credit QA & Safety Engine
+
+- **`shield.py` (Sub-Millisecond Preflight Sanitizer):** Strips unknown/closing tags (`[YAWN]`, `[/LAUGH]`, HTML/SSML/Markdown), repairs unclosed emotion tags, deduplicates conflicting emotion tags (preventing silent `last-tag-wins` flips), and splits `>500`-char passages at sentence boundaries while carrying the active emotion tag across chunks.
+- **`audio_metrics.py` (DSP Acoustic Truth Engine):** Pure-`numpy` WAV analysis measuring duration, RMS energy (dBFS), high-frequency breathiness, and start-to-end dB drift (`whisper_fade` detection).
+- **`ml_qa.py` (Statistical Anomaly & QA Scorer):** Pure-`numpy` median/MAD anomaly scoring and `0–100` composite QA score per clip.
+- **`qa_checker.py` (Standard Speech Metrics):** `RTF` (real-time factor), `WER`, `CER`, and S/D/I insertion/deletion/substitution alignment.
+
+---
+
+## Supported Languages (10 Indian Languages + `en-IN`)
+
+`hi-IN` (Hindi) · `en-IN` (Indian English) · `ta-IN` (Tamil) · `te-IN` (Telugu) · `kn-IN` (Kannada) · `mr-IN` (Marathi) · `pa-IN` (Punjabi) · `bn-IN` (Bengali) · `gu-IN` (Gujarati) · `ml-IN` (Malayalam) · `od-IN` (Odia)
+
+---
+
+## Key Verified Findings (`67` Live Clips)
+
+| Suite | Clips | Headline Finding |
+| --- | --- | --- |
+| **Core Adversarial Suite** (`benchmarks/run_benchmarks.py`) | 32 | `32/32` OK, `p50=1651 ms`, `p95=3577 ms`, `avg_rtf=0.212×`, `avg_wer=5.8%`, `avg_qa_score=97/100`. Silent leaks with `warnings: []`: `[YAWN]` → *"You're on."*, `[/LAUGH]` → *"बाय।"*. DSP caught **`+3.17 dB`** EN & **`+2.99 dB`** HI whisper fade. |
+| **Director Model Findings** (`director.py`) | — | `sarvam-105b` spent `3,999/4,000` tokens in `reasoning_tokens` at `reasoning_effort="low"` (`content=None`); rejected `reasoning_effort="none"` with HTTP `400`. |
+| **Deep Probe Suite** (`benchmarks/deep_probe.py`) | 13 | Uncovered hidden semantic tag aliases (`<excited>→<happy>`, `[GIGGLE]→[LAUGH]`), symmetric `last-tag-wins` conflict resolution, exact `3.995×` linear `pace` scaling (`0.5` vs `2.0`), and a `48.74s` valid Devanagari TTS clip hitting sync Saaras STT's `30s` HTTP `400` limit. |
+| **Wild Adversarial Harnesses** (`benchmarks/wild_harnesses.py`) | 22 | **Telephone Game** (`TTS→STT×4`): EN `WER=0.000` across all 4 generations; HI code-mix normalized Gen 1 (`0.333`) then locked with zero drift. **8-Emotion Matrix**: `<shout>` loudest (`-14.18 dBFS`) & fastest (`3.84s`); `<lust>` softest (`-17.26 dBFS`). **Tag-Smuggling Fuzzing**: `6/6` malformed tags read `<` and `>` aloud (`5/6` with `warnings: []`). |
+
+See [`FEEDBACK_REPORT.md`](FEEDBACK_REPORT.md) for every `request_id`, transcript, and WAV path.
+
+---
+
+## Project Structure
 
 ```text
 kathadirector/
-├── app.py                   # 3-tab Streamlit web app (Studio, Gallery, Export)
+├── server.py                # Fast Starlette + Uvicorn web server & JSON API (Render entrypoint)
+├── static/index.html        # Zero-build 3-tab HTML/JS/Chart.js Studio & QA Lab UI
+├── app.py                   # Alternate Streamlit UI
 ├── director.py              # Sarvam 105B script chunker & tag injector
-├── tts_client.py            # Wrapper for Sarvam's latest TTS model
-├── qa_checker.py            # Saaras STT tag-leakage & drop detector
+├── tts_client.py            # Wrapper for Sarvam's latest TTS model (18 voices, 11 langs)
+├── qa_checker.py            # Saaras STT back-transcription, WER/CER & S/D/I alignment
+├── translator.py            # Mayura native-script translation
+├── doc_voice.py             # Sarvam Dictate (mic) & Document AI parser
+├── shield.py                # Sub-millisecond deterministic preflight tag sanitizer
+├── audio_metrics.py         # Pure-numpy DSP acoustic analyzer (RMS, HF ratio, dB drift)
+├── ml_qa.py                 # Pure-numpy median/MAD anomaly & 0–100 QA scorer
+├── render.yaml              # Render cloud deployment config
 ├── requirements.txt
 ├── .env.example
-├── .gitignore
-├── benchmarks/
-│   ├── prompts.json         # 20 targeted adversarial stress-test prompts
-│   ├── run_benchmarks.py    # Batch CLI runner (saves results.json, results.csv & WAVs)
-│   └── audio_samples/       # Generated WAV clips (.gitkeep tracked)
-├── FEEDBACK_REPORT.md       # Structured beta tester bug report template
-└── README.md
+├── FEEDBACK_REPORT.md       # Full reproducible beta-tester report (Sections 1–8)
+└── benchmarks/
+    ├── prompts.json         # 20 targeted adversarial stress-test prompts
+    ├── run_benchmarks.py    # Core 32-take batch runner
+    ├── deep_probe.py        # 13-probe surgical discovery suite
+    ├── wild_harnesses.py    # 22-probe Telephone Game, Emotion Matrix & Security Fuzzer
+    ├── export_report.py     # Auto-generates FEEDBACK_REPORT.md from benchmark outputs
+    ├── WILD_HARNESS_REPORT.md
+    ├── results.json / results.csv
+    ├── deep_probe_results.json
+    ├── wild_results.json
+    └── audio_samples/       # 67 generated WAV clips
 ```
 
-## Setup
+---
+
+## Quick Start
 
 ### 1. Prerequisites
-- Python 3.10+
+- Python 3.10+ (Render uses `3.11.9`)
 - A Sarvam AI API subscription key
-- *(Optional)* `ffmpeg` on `PATH` if you want `pydub` to stitch multiple scene clips into a single master WAV in the Audio Studio tab.
+- *(Optional)* `ffmpeg` on `PATH` for multi-scene WAV stitching via `pydub`
 
-### 2. Install Dependencies
+### 2. Install & Configure
 
 ```bash
-cd kathadirector
+git clone https://github.com/Dhinakarg/KathaDirector.git
+cd KathaDirector
 python -m venv .venv
 
 # Windows (PowerShell)
@@ -51,61 +116,48 @@ python -m venv .venv
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-```
-
-### 3. Configure Environment Variables
-
-Copy `.env.example` to `.env` and add your API key:
-
-```bash
 cp .env.example .env
 ```
+
+Set your key in `.env`:
 
 ```env
 SARVAM_API_KEY=your_sarvam_api_subscription_key_here
 ```
 
-## Usage
-
-### Run the Streamlit Web App
+### 3. Run the Web App (Recommended)
 
 ```bash
-streamlit run app.py
+python server.py
 ```
 
-The app opens with three tabs:
-- **Audio Studio:** Enter a story or ad idea, direct it with Sarvam 105B, edit tags/speakers/prosody, synthesize audio with Sarvam's latest TTS model, and review latency, `request_id`, warnings, and Saaras QA results inline.
-- **Stress-Test Gallery:** Load `benchmarks/results.json`, filter by category, language, or status (tag leaks / warnings / errors), and play saved WAV clips side-by-side alongside their prompts and transcripts.
-- **Export Report:** Download a Markdown bug report (`FEEDBACK_REPORT.md`) and `results.csv` generated directly from `benchmarks/results.json`.
+Open `http://localhost:8000` (or deploy straight to Render using `render.yaml`).
 
-### Run the Automated Stress-Test Harness
+*(Optional legacy Streamlit UI: `streamlit run app.py`)*
 
-Run a small slice first to verify credentials without burning credits:
+### 4. Re-Run the Automated QA Suites
 
 ```bash
+# Quick smoke test (3 prompts)
 python benchmarks/run_benchmarks.py --limit 3
-```
 
-Filter by category:
-
-```bash
+# Targeted categories
 python benchmarks/run_benchmarks.py --category flaky_tags
 python benchmarks/run_benchmarks.py --category regional_fallback
+
+# Surgical deep probes (13 clips)
+python benchmarks/deep_probe.py
+
+# Wild adversarial harnesses (22 clips)
+python benchmarks/wild_harnesses.py
+
+# Regenerate FEEDBACK_REPORT.md
+python benchmarks/export_report.py
 ```
 
-Run the full 20-prompt benchmark suite (3 takes each for flaky tags):
-
-```bash
-python benchmarks/run_benchmarks.py --overwrite
-```
-
-Generated artifacts:
-- `benchmarks/audio_samples/<id>_take<k>.wav`
-- `benchmarks/results.json`
-- `benchmarks/results.csv`
+---
 
 ## References
 
 - [Sarvam AI Documentation](https://docs.sarvam.ai/)
 - [Sarvam AI Python SDK (`sarvamai`)](https://pypi.org/project/sarvamai/)
-
