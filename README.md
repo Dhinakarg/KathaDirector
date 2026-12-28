@@ -21,7 +21,7 @@ KathaDirector closes the loop in one app: **Direct → Sanitize (`shield.py`) �
 
 ---
 
-## 8 Sarvam AI Products — Genuinely Wired End to End
+## 9 Sarvam AI Products — Genuinely Wired End to End
 
 | Sarvam Product | Module | What It Powers |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ KathaDirector closes the loop in one app: **Direct → Sanitize (`shield.py`) �
 | **Mayura Translate** | `translator.py` | Native-script translation (`mode="formal"`, `output_script="fully-native"`) with automatic voice sync & re-synthesis |
 | **Sarvam Dictate** | `doc_voice.py` | 1-click browser `MediaRecorder` mic dictation straight into the script box |
 | **Document AI** | `doc_voice.py` | Parses uploaded script documents directly into synthesizable scenes |
+| **Voice Agents (Samvaad)** | `voice_agent.py` | Headless `sarvam-conv-ai-sdk` integration connecting to the **KathaDirector Pitch Assistant** agent (`POST /api/voice-agent/pitch`, no PyAudio required) |
 
 ---
 
@@ -73,6 +74,7 @@ kathadirector/
 ├── app.py                   # Alternate Streamlit UI
 ├── director.py              # Sarvam 105B + Token Factory (gemma4/glm5.3-flash) script director
 ├── prism_judge.py           # Sarvam Prism (System-1) emotion auto-tagger & QA verdict judge
+├── voice_agent.py           # Sarvam Voice Agents (Samvaad) headless pitch assistant client
 ├── tts_client.py            # Wrapper for Sarvam's latest TTS model (18 voices, 11 langs)
 ├── qa_checker.py            # Saaras STT back-transcription, WER/CER & S/D/I alignment
 ├── translator.py            # Mayura native-script translation

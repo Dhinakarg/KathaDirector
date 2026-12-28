@@ -38,6 +38,7 @@ from prism_judge import judge_tts_take, suggest_emotion_tag
 from qa_checker import check_audio, compute_wer_cer
 from shield import shield_text
 from translator import translate_scene_text
+from voice_agent import get_voice_agent_config, run_pitch_agent_turn
 from tts_client import (
     ALL_VOICE_IDS,
     LANGUAGE_OPTIONS,
@@ -149,6 +150,7 @@ async def api_meta(_: Request) -> JSONResponse:
             "emotion_tags": ALLOWED_EMOTION_TAGS,
             "sound_tags": ALLOWED_SOUND_TAGS,
             "director_models": DIRECTOR_MODELS,
+            "voice_agent": get_voice_agent_config(),
             "max_tts_chars": MAX_TTS_CHARS,
         }
     )
@@ -205,6 +207,14 @@ async def api_prism_judge_take(request: Request) -> JSONResponse:
     expected_text = str(body.get("expected_text", "")).strip()
     transcript = str(body.get("transcript", "")).strip()
     return JSONResponse(judge_tts_take(expected_text, transcript))
+
+
+async def api_voice_agent_pitch(request: Request) -> JSONResponse:
+    body = await request.json()
+    message = str(body.get("message", "")).strip()
+    user_name = str(body.get("user_name", "creator")).strip()
+    res = await run_pitch_agent_turn(user_message=message, user_name=user_name)
+    return JSONResponse(res)
 
 
 async def api_translate(request: Request) -> JSONResponse:
@@ -338,6 +348,7 @@ routes = [
     Route("/api/direct", api_direct, methods=["POST"]),
     Route("/api/prism/suggest-tag", api_prism_suggest_tag, methods=["POST"]),
     Route("/api/prism/judge-take", api_prism_judge_take, methods=["POST"]),
+    Route("/api/voice-agent/pitch", api_voice_agent_pitch, methods=["POST"]),
     Route("/api/translate", api_translate, methods=["POST"]),
     Route("/api/shield", api_shield, methods=["POST"]),
     Route("/api/dictate", api_dictate, methods=["POST"]),
