@@ -85,16 +85,25 @@ async def run_pitch_agent_turn(
             if msg_type == "ServerTextMsg" and got_greeting.is_set() and reply_parts:
                 done_event.set()
 
-        config = InteractionConfig(
-            org_id=cfg_meta["org_id"],
-            workspace_id=cfg_meta["workspace_id"],
-            app_id=cfg_meta["app_id"],
-            user_identifier_type=UserIdentifierType.CUSTOM,
-            user_identifier=user_name or "demo_user",
-            interaction_type=InteractionType.CHAT,
-            sample_rate=16000,
-            agent_variables={"call_summary": "", "user_name": user_name or "creator"},
-        )
+        version_env = os.getenv("SARVAM_VOICE_AGENT_VERSION", "").strip()
+        version_val = int(version_env) if version_env.isdigit() else None
+        interaction_env = os.getenv("SARVAM_VOICE_AGENT_INTERACTION_TYPE", "call").strip().lower()
+        interaction_type = InteractionType.CHAT if interaction_env == "chat" else InteractionType.CALL
+
+        config_kwargs: dict[str, Any] = {
+            "org_id": cfg_meta["org_id"],
+            "workspace_id": cfg_meta["workspace_id"],
+            "app_id": cfg_meta["app_id"],
+            "user_identifier_type": UserIdentifierType.CUSTOM,
+            "user_identifier": user_name or "demo_user",
+            "interaction_type": interaction_type,
+            "sample_rate": 16000,
+            "agent_variables": {"call_summary": "", "user_name": user_name or "creator"},
+        }
+        if version_val is not None:
+            config_kwargs["version"] = version_val
+
+        config = InteractionConfig(**config_kwargs)
 
         agent = AsyncSamvaadAgent(
             api_key=SecretStr(api_key),
@@ -133,9 +142,12 @@ async def run_pitch_agent_turn(
         }
     except Exception as exc:
         logger.warning("Sarvam Voice Agent turn failed: %s", exc)
+        err_msg = f"{type(exc).__name__}: {exc}"
+        if "404" in err_msg:
+            err_msg += " (Make sure a version of the agent is Committed in Sarvam Voice Agents, or set SARVAM_VOICE_AGENT_VERSION.)"
         return {
             "ok": False,
             "app_id": cfg_meta["app_id"],
             "latency_ms": round((time.perf_counter() - t0) * 1000),
-            "error": f"{type(exc).__name__}: {exc}",
+            "error": err_msg,
         }
