@@ -21,11 +21,13 @@ KathaDirector closes the loop in one app: **Direct → Sanitize (`shield.py`) �
 
 ---
 
-## 6 Sarvam AI Products — Genuinely Wired End to End
+## 8 Sarvam AI Products — Genuinely Wired End to End
 
 | Sarvam Product | Module | What It Powers |
 | --- | --- | --- |
-| **Sarvam 105B** | `director.py` | Turns raw ideas into `<= 450`-char native-script scenes with strict emotion/sound tags, speaker validation, and deterministic fallback |
+| **Sarvam 105B** | `director.py` | Default script director turning raw ideas into `<= 450`-char native-script scenes with strict emotion/sound tags |
+| **Token Factory** | `director.py` | Fast open-weight director option (`gemma4`, `glm5.3-flash` via `completions_v2`) — bypasses `sarvam-105b`'s reasoning-token overhead for rapid JSON scene generation |
+| **Sarvam Prism** | `prism_judge.py` | System-1 decision model (`sarvam-prism`, `output_tokens=0`) powering **Prism Auto-Tag** (8-emotion classifier + 0–3 intensity) and automated QA verdict classification (`PASS`/`NORMALIZED`/`TAG_LEAK`/`CONTENT_ERROR`) |
 | **Sarvam's Latest TTS Model** | `tts_client.py` | Expressive synthesis (`<= 500` chars, `timeout=90`), 18 voices across 4 categories, `request_id` & `warnings` capture |
 | **Saaras Speech-to-Text** | `qa_checker.py` | Automated back-transcription for tag-leakage detection, `WER`/`CER`, and S/D/I word-alignment scoring |
 | **Mayura Translate** | `translator.py` | Native-script translation (`mode="formal"`, `output_script="fully-native"`) with automatic voice sync & re-synthesis |
@@ -69,7 +71,8 @@ kathadirector/
 ├── server.py                # Fast Starlette + Uvicorn web server & JSON API (Render entrypoint)
 ├── static/index.html        # Zero-build 3-tab HTML/JS/Chart.js Studio & QA Lab UI
 ├── app.py                   # Alternate Streamlit UI
-├── director.py              # Sarvam 105B script chunker & tag injector
+├── director.py              # Sarvam 105B + Token Factory (gemma4/glm5.3-flash) script director
+├── prism_judge.py           # Sarvam Prism (System-1) emotion auto-tagger & QA verdict judge
 ├── tts_client.py            # Wrapper for Sarvam's latest TTS model (18 voices, 11 langs)
 ├── qa_checker.py            # Saaras STT back-transcription, WER/CER & S/D/I alignment
 ├── translator.py            # Mayura native-script translation

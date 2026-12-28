@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any
 
 from dotenv import load_dotenv
@@ -22,6 +23,16 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 MAX_LINE_CHARS = 450
+
+TOKEN_FACTORY_MODELS: dict[str, str] = {
+    "gemma4": "Gemma 4 (Token Factory — fast)",
+    "glm5.3-flash": "GLM-5.3 Flash (Token Factory)",
+}
+
+DIRECTOR_MODELS: dict[str, str] = {
+    "sarvam-105b": "Sarvam 105B (default)",
+    **TOKEN_FACTORY_MODELS,
+}
 
 ALLOWED_EMOTION_TAGS: list[str] = [
     "<happy>",
@@ -282,8 +293,9 @@ def direct_script(
     language_code: str = "hi-IN",
     style: str = "Audio Drama",
     default_speaker: str | None = None,
+    model: str | None = None,
 ) -> dict[str, Any]:
-    """Use Sarvam 105B to convert a raw idea into directed, tagged scenes.
+    """Use Sarvam 105B or a Token Factory open-weight model to direct tagged scenes.
 
     Returns:
         {
@@ -291,6 +303,8 @@ def direct_script(
             "used_fallback": bool,
             "error": str | None,
             "raw_response": str | None,
+            "model_used": str,
+            "latency_ms": int,
         }
     """
     idea = (idea or "").strip()
@@ -300,9 +314,14 @@ def direct_script(
             "used_fallback": False,
             "error": "Please enter a story or ad idea first.",
             "raw_response": None,
+            "model_used": "",
+            "latency_ms": 0,
         }
 
-    llm_model = os.getenv("SARVAM_LLM_MODEL", "sarvam-105b")
+    llm_model = (model or os.getenv("SARVAM_LLM_MODEL", "sarvam-105b")).strip()
+    if llm_model not in DIRECTOR_MODELS:
+        llm_model = "sarvam-105b"
+    t0 = time.perf_counter()
     system_prompt = (
         "You are KathaDirector, an Indian audio drama and ad voice director.\n"
         "Output ONLY a JSON object: {\"scenes\": [...]}\n"
@@ -324,24 +343,34 @@ def direct_script(
 
     try:
         client = get_client(timeout=90)
-        completion = client.chat.completions(
-            model=llm_model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.5,
-            reasoning_effort="low",
-            max_tokens=8000,
-            response_format={"type": "json_object"},
-        )
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        if llm_model in TOKEN_FACTORY_MODELS:
+            completion = client.chat.completions_v2(
+                model=llm_model,
+                messages=messages,
+                temperature=0.4,
+                max_tokens=2000,
+                response_format={"type": "json_object"},
+            )
+        else:
+            completion = client.chat.completions(
+                model=llm_model,
+                messages=messages,
+                temperature=0.5,
+                reasoning_effort="low",
+                max_tokens=8000,
+                response_format={"type": "json_object"},
+            )
 
         # Support both object and dict SDK response shapes
         choices = getattr(completion, "choices", None)
         if choices is None and isinstance(completion, dict):
             choices = completion.get("choices")
         if not choices:
-            raise ValueError("Empty choices returned from Sarvam 105B.")
+            raise ValueError(f"Empty choices returned from {llm_model}.")
 
         first = choices[0]
         message = getattr(first, "message", None)
@@ -351,7 +380,7 @@ def direct_script(
         if content is None and isinstance(message, dict):
             content = message.get("content")
         if not content:
-            raise ValueError("Empty message content returned from Sarvam 105B.")
+            raise ValueError(f"Empty message content returned from {llm_model}.")
 
         raw_scenes = _extract_json_array(str(content))
         scenes = _normalize_scenes(raw_scenes, language_code, default_speaker)
@@ -363,14 +392,18 @@ def direct_script(
             "used_fallback": False,
             "error": None,
             "raw_response": str(content),
+            "model_used": llm_model,
+            "latency_ms": round((time.perf_counter() - t0) * 1000),
         }
     except Exception as exc:
-        logger.warning("Sarvam 105B director failed, using fallback chunker: %s", exc)
+        logger.warning("Director (%s) failed, using fallback chunker: %s", llm_model, exc)
         scenes = fallback_chunk_script(idea, language_code, default_speaker)
         return {
             "scenes": scenes,
             "used_fallback": True,
             "error": f"{type(exc).__name__}: {exc}",
             "raw_response": None,
+            "model_used": llm_model,
+            "latency_ms": round((time.perf_counter() - t0) * 1000),
         }
 

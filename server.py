@@ -30,9 +30,11 @@ from director import (
     ALLOWED_EMOTION_TAGS,
     ALLOWED_SOUND_TAGS,
     DEFAULT_VOICE_BY_LANG,
+    DIRECTOR_MODELS,
     direct_script,
 )
 from ml_qa import score_records
+from prism_judge import judge_tts_take, suggest_emotion_tag
 from qa_checker import check_audio, compute_wer_cer
 from shield import shield_text
 from translator import translate_scene_text
@@ -146,6 +148,7 @@ async def api_meta(_: Request) -> JSONResponse:
             "default_voice_by_lang": DEFAULT_VOICE_BY_LANG,
             "emotion_tags": ALLOWED_EMOTION_TAGS,
             "sound_tags": ALLOWED_SOUND_TAGS,
+            "director_models": DIRECTOR_MODELS,
             "max_tts_chars": MAX_TTS_CHARS,
         }
     )
@@ -179,9 +182,29 @@ async def api_direct(request: Request) -> JSONResponse:
     language_code = str(body.get("language_code", "hi-IN")).strip()
     style = str(body.get("style", "Audio Drama")).strip()
     default_speaker = str(body.get("speaker") or DEFAULT_VOICE_BY_LANG.get(language_code, "roopa_hi_companion"))
+    model = str(body.get("model") or "").strip() or None
 
-    res = direct_script(idea=idea, language_code=language_code, style=style, default_speaker=default_speaker)
+    res = direct_script(
+        idea=idea,
+        language_code=language_code,
+        style=style,
+        default_speaker=default_speaker,
+        model=model,
+    )
     return JSONResponse(res)
+
+
+async def api_prism_suggest_tag(request: Request) -> JSONResponse:
+    body = await request.json()
+    text = str(body.get("text", "")).strip()
+    return JSONResponse(suggest_emotion_tag(text))
+
+
+async def api_prism_judge_take(request: Request) -> JSONResponse:
+    body = await request.json()
+    expected_text = str(body.get("expected_text", "")).strip()
+    transcript = str(body.get("transcript", "")).strip()
+    return JSONResponse(judge_tts_take(expected_text, transcript))
 
 
 async def api_translate(request: Request) -> JSONResponse:
@@ -313,6 +336,8 @@ routes = [
     Route("/api/results", api_results),
     Route("/api/rate", api_rate, methods=["POST"]),
     Route("/api/direct", api_direct, methods=["POST"]),
+    Route("/api/prism/suggest-tag", api_prism_suggest_tag, methods=["POST"]),
+    Route("/api/prism/judge-take", api_prism_judge_take, methods=["POST"]),
     Route("/api/translate", api_translate, methods=["POST"]),
     Route("/api/shield", api_shield, methods=["POST"]),
     Route("/api/dictate", api_dictate, methods=["POST"]),

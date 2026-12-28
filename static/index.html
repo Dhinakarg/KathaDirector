@@ -260,6 +260,7 @@
 
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-primary" id="directBtn" onclick="directScript()" disabled>Generate Script</button>
+        <select id="dirModel" title="Director model (Sarvam 105B or Token Factory open-weight)" style="width:auto;padding:8px 10px;font-size:12.5px;"></select>
         <button class="btn" id="clearBtn" onclick="clearStudio()" style="display:none;">Clear</button>
         <span class="meta" id="directStatus"></span>
       </div>
@@ -397,6 +398,8 @@ async function init() {
   document.getElementById("dubLang").value = "bn-IN";
   document.getElementById("voice").innerHTML = META.all_voice_ids.map(v => `<option value="${v}">${esc(v)}</option>`).join("");
   document.getElementById("voice").value = META.default_voice_by_lang["hi-IN"] || "roopa_hi_companion";
+  const dirModels = META.director_models || { "sarvam-105b": "Sarvam 105B (default)" };
+  document.getElementById("dirModel").innerHTML = Object.entries(dirModels).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("");
   document.getElementById("tagList").innerHTML = [...META.emotion_tags, ...META.sound_tags].map(t => `<span class="tag">${esc(t)}</span>`).join("");
 
   // UX listeners: sync voice to language, reset state when textbox is cleared, Ctrl+Enter shortcut
@@ -474,10 +477,13 @@ async function directScript() {
         language_code: document.getElementById("lang").value,
         style: document.getElementById("style").value,
         speaker: document.getElementById("voice").value,
+        model: document.getElementById("dirModel").value,
       }),
     }).then(r => r.json());
     SCENES = res.scenes || [];
-    st.textContent = res.used_fallback ? "Used fallback splitter." : `${SCENES.length} scene(s) ready.`;
+    const lat = res.latency_ms ? ` · ${(res.latency_ms / 1000).toFixed(1)}s` : "";
+    const mdl = res.model_used ? ` · ${res.model_used}` : "";
+    st.textContent = res.used_fallback ? `Used fallback splitter${mdl}.` : `${SCENES.length} scene(s) ready${mdl}${lat}.`;
     renderScenes();
   } catch (e) {
     st.textContent = "Error: " + e.message;
@@ -500,11 +506,47 @@ function renderScenes() {
         </div>
       </div>
       <textarea id="scTxt_${i}" rows="2" oninput="validateScenes(${i})">${esc(sc.text)}</textarea>
-      <div class="meta mono" id="scLen_${i}" style="margin-top:6px;">${sc.text.length} / 500 chars</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap;">
+        <div class="meta mono" id="scLen_${i}">${sc.text.length} / 500 chars</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="meta" id="scPrism_${i}"></span>
+          <button class="btn btn-sm" id="scPrismBtn_${i}" onclick="prismAutoTag(${i})" title="Classify best emotion tag with Sarvam Prism">Prism Auto-Tag</button>
+        </div>
+      </div>
       <div id="scOut_${i}"></div>
     </div>
   `).join("");
   validateScenes();
+}
+
+async function prismAutoTag(i) {
+  const txtEl = document.getElementById(`scTxt_${i}`);
+  const btn = document.getElementById(`scPrismBtn_${i}`);
+  const info = document.getElementById(`scPrism_${i}`);
+  const raw = (txtEl?.value || "").trim();
+  if (!raw) return;
+  btn.disabled = true; info.textContent = "Prism analyzing...";
+  try {
+    const plain = raw.replace(/^<(happy|sad|angry|fear|confused|lust|whisper|shout)>\s*/i, "").trim();
+    const res = await fetch("/api/prism/suggest-tag", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: plain }),
+    }).then(r => r.json());
+    if (res.ok) {
+      txtEl.value = `${res.tag} ${plain}`;
+      SCENES[i].text = txtEl.value;
+      validateScenes(i);
+      const inten = res.intensity != null ? ` · intensity ${res.intensity}/3` : "";
+      info.textContent = `Prism → ${res.tag} (${Math.round(res.confidence * 100)}%${inten} · ${res.latency_ms}ms)`;
+    } else {
+      info.textContent = "Prism unavailable";
+    }
+  } catch (e) {
+    info.textContent = "Prism error";
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function validateScenes(changedIdx) {
