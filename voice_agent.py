@@ -45,30 +45,37 @@ def get_voice_agent_config() -> dict[str, Any]:
     }
 
 
-def _save_pcm_as_wav(pcm_bytes: bytes, sample_rate: int = 16000) -> str | None:
+def _strip_wav_header(chunk: bytes) -> tuple[bytes, int | None]:
+    """Strip a RIFF/WAV header from an individual chunk if present."""
+    if chunk.startswith(b"RIFF") and len(chunk) > 44:
+        try:
+            with wave.open(io.BytesIO(chunk), "rb") as wf:
+                return wf.readframes(wf.getnframes()), (wf.getframerate() or None)
+        except Exception:
+            return chunk[44:], None
+    return chunk, None
+
+
+def _save_pcm_as_wav(pcm_bytes: bytes, sample_rate: int = 16000) -> tuple[str | None, float]:
     """Wrap raw 16-bit mono PCM bytes into a playable WAV file in tmp_audio/."""
     if not pcm_bytes:
-        return None
-    # Strip RIFF header if chunks were already WAV-framed
-    if pcm_bytes.startswith(b"RIFF") and len(pcm_bytes) > 44:
-        try:
-            with wave.open(io.BytesIO(pcm_bytes), "rb") as wf:
-                sample_rate = wf.getframerate() or sample_rate
-                pcm_bytes = wf.readframes(wf.getnframes())
-        except Exception:
-            pass
+        return None, 0.0
     # Ensure even byte length for 16-bit PCM
     if len(pcm_bytes) % 2 == 1:
         pcm_bytes = pcm_bytes[:-1]
+    if not pcm_bytes:
+        return None, 0.0
+    sr = int(sample_rate or 16000)
+    duration_s = round(len(pcm_bytes) / (2 * sr), 2)
     TMP_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     filename = f"voice_agent_{os.urandom(4).hex()}.wav"
     out_path = TMP_AUDIO_DIR / filename
     with wave.open(str(out_path), "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
-        wf.setframerate(int(sample_rate or 16000))
+        wf.setframerate(sr)
         wf.writeframes(pcm_bytes)
-    return filename
+    return filename, duration_s
 
 
 def _transcribe_wav(wav_path: Path) -> str:
@@ -166,11 +173,14 @@ async def run_pitch_agent_turn(
             if b64:
                 try:
                     raw = base64.b64decode(b64)
+                    pcm, hdr_sr = _strip_wav_header(raw)
+                    if hdr_sr:
+                        detected_sr = hdr_sr
                     if not sent_user_msg.is_set():
-                        greeting_audio.extend(raw)
+                        greeting_audio.extend(pcm)
                         got_greeting.set()
                     else:
-                        reply_audio.extend(raw)
+                        reply_audio.extend(pcm)
                 except Exception:
                     pass
 
@@ -226,7 +236,7 @@ async def run_pitch_agent_turn(
                 pass
 
         audio_bytes = bytes(reply_audio or greeting_audio)
-        wav_filename = _save_pcm_as_wav(audio_bytes, sample_rate=detected_sr)
+        wav_filename, duration_s = _save_pcm_as_wav(audio_bytes, sample_rate=detected_sr)
         audio_url = f"/api/audio/tmp/{wav_filename}" if wav_filename else None
 
         chosen = transcript_bot_parts or reply_parts or greeting_parts
@@ -240,6 +250,8 @@ async def run_pitch_agent_turn(
             "ok": ok,
             "reply": reply or None,
             "audio_url": audio_url,
+            "duration_s": duration_s,
+            "sample_rate": detected_sr,
             "app_id": cfg_meta["app_id"],
             "interaction_id": agent.get_interaction_id(),
             "latency_ms": latency_ms,

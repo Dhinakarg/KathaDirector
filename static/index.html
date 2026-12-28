@@ -598,16 +598,24 @@ async function askPitchAgent() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: msg }),
     }).then(r => r.json());
+    const useBtn = document.getElementById("vaUseBtn");
     if (res.ok && (res.reply || res.audio_url)) {
       LAST_VA_REPLY = res.reply || "";
-      replyEl.textContent = res.reply || "Voice Agent responded with audio:";
+      replyEl.textContent = res.reply || "Voice Agent audio ready (no transcript returned):";
+      if (useBtn) useBtn.disabled = !LAST_VA_REPLY;
       if (res.audio_url && audioEl) {
         audioEl.src = res.audio_url;
         audioEl.style.display = "block";
+        audioEl.load();
       }
-      stEl.textContent = [res.latency_ms ? `${res.latency_ms}ms` : "", res.audio_chunks ? `${res.audio_chunks} audio chunks` : ""].filter(Boolean).join(" · ");
+      stEl.textContent = [
+        res.latency_ms ? `${res.latency_ms}ms` : "",
+        res.duration_s ? `${res.duration_s}s audio` : "",
+        res.audio_chunks ? `${res.audio_chunks} chunks` : "",
+      ].filter(Boolean).join(" · ");
     } else {
       LAST_VA_REPLY = "";
+      if (useBtn) useBtn.disabled = true;
       replyEl.textContent = res.error || "Voice Agent unavailable (set SARVAM_VOICE_AGENT_API_KEY in env).";
       stEl.textContent = "";
     }
