@@ -93,6 +93,44 @@ def _measure_pcm_dbfs(pcm_bytes: bytes) -> float:
     return round(20.0 * float(np.log10(rms)), 1)
 
 
+def _text_to_pcm16k(text: str) -> bytes:
+    """Synthesize text via Sarvam TTS and return raw 16 kHz mono int16 PCM bytes."""
+    import numpy as np
+
+    from tts_client import synthesize_clip
+
+    TMP_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_wav = TMP_AUDIO_DIR / f"va_prompt_{os.urandom(3).hex()}.wav"
+    res = synthesize_clip(
+        text=text[:300],
+        language_code="en-IN",
+        speaker="aparna_en_companion",
+        out_path=str(tmp_wav),
+    )
+    if not res.get("ok") or not tmp_wav.exists():
+        return b""
+    try:
+        with wave.open(str(tmp_wav), "rb") as wf:
+            src_sr = wf.getframerate() or 16000
+            n_ch = wf.getnchannels() or 1
+            raw = wf.readframes(wf.getnframes())
+    finally:
+        try:
+            tmp_wav.unlink(missing_ok=True)
+        except Exception:
+            pass
+
+    samples = np.frombuffer(raw[: len(raw) - (len(raw) % 2)], dtype=np.int16).astype(np.float32)
+    if n_ch > 1 and samples.size >= n_ch:
+        samples = samples.reshape(-1, n_ch).mean(axis=1)
+    if src_sr != 16000 and samples.size > 1:
+        target_len = int(round(samples.size * 16000 / src_sr))
+        x_old = np.linspace(0.0, 1.0, num=samples.size, endpoint=False)
+        x_new = np.linspace(0.0, 1.0, num=target_len, endpoint=False)
+        samples = np.interp(x_new, x_old, samples)
+    return np.clip(samples, -32768, 32767).astype(np.int16).tobytes()
+
+
 def _transcribe_wav(wav_path: Path) -> tuple[str, str | None]:
     """Best-effort Saaras STT transcription for voice-only agent replies."""
     if not os.getenv("SARVAM_API_KEY"):
@@ -178,7 +216,6 @@ async def run_pitch_agent_turn(
         async def _on_audio(msg: Any) -> None:
             nonlocal audio_chunks, detected_sr, last_audio_ts
             audio_chunks += 1
-            last_audio_ts = time.monotonic()
             sr = getattr(msg, "sample_rate", None)
             if isinstance(sr, int) and sr > 0:
                 detected_sr = sr
@@ -191,9 +228,13 @@ async def run_pitch_agent_turn(
                     pcm, hdr_sr = _strip_wav_header(raw)
                     if hdr_sr:
                         detected_sr = hdr_sr
+                    chunk_db = _measure_pcm_dbfs(pcm)
+                    if chunk_db > -55.0:
+                        last_audio_ts = time.monotonic()
                     if not sent_user_msg.is_set():
                         greeting_audio.extend(pcm)
-                        got_greeting.set()
+                        if chunk_db > -55.0:
+                            got_greeting.set()
                     else:
                         reply_audio.extend(pcm)
                 except Exception:
@@ -219,6 +260,11 @@ async def run_pitch_agent_turn(
 
         config = InteractionConfig(**config_kwargs)
 
+        # In CALL mode, synthesize the pitch into 16 kHz PCM so the Voice Agent hears real speech
+        voice_note_pcm = b""
+        if interaction_type == InteractionType.CALL and os.getenv("SARVAM_API_KEY"):
+            voice_note_pcm = await asyncio.to_thread(_text_to_pcm16k, text)
+
         agent = AsyncSamvaadAgent(
             api_key=SecretStr(api_key),
             config=config,
@@ -229,20 +275,23 @@ async def run_pitch_agent_turn(
         await agent.start()
         try:
             await asyncio.wait_for(agent.wait_for_connect(), timeout=8.0)
-            # Briefly wait for opening greeting to start and settle
+            # Briefly wait for opening greeting to start (max 1.5s)
             try:
-                await asyncio.wait_for(got_greeting.wait(), timeout=2.0)
+                await asyncio.wait_for(got_greeting.wait(), timeout=1.5)
             except asyncio.TimeoutError:
                 pass
 
             sent_user_msg.set()
-            await agent.send_text(text)
+            if voice_note_pcm:
+                await agent.send_voice_note(voice_note_pcm, transcribe=True)
+            else:
+                await agent.send_text(text)
 
             deadline = time.monotonic() + timeout_s
             while time.monotonic() < deadline and not done_event.is_set():
                 await asyncio.sleep(0.25)
-                # If we received voice reply chunks and audio went quiet for 1.5s, finish early
-                if reply_audio and last_audio_ts > 0 and (time.monotonic() - last_audio_ts) > 1.5:
+                # Once we've heard real non-silent reply audio and it's quiet for 1.8s, stop early
+                if last_audio_ts > 0 and (time.monotonic() - last_audio_ts) > 1.8:
                     break
         finally:
             try:
