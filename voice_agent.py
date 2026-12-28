@@ -275,7 +275,7 @@ async def run_pitch_agent_turn(
         await agent.start()
         try:
             await asyncio.wait_for(agent.wait_for_connect(), timeout=8.0)
-            # Briefly wait for opening greeting to start (max 1.5s)
+            # Briefly wait for opening greeting (max 1.5s)
             try:
                 await asyncio.wait_for(got_greeting.wait(), timeout=1.5)
             except asyncio.TimeoutError:
@@ -283,7 +283,14 @@ async def run_pitch_agent_turn(
 
             sent_user_msg.set()
             if voice_note_pcm:
-                await agent.send_voice_note(voice_note_pcm, transcribe=True)
+                # Stream 100ms PCM16 chunks at 16 kHz + 1.5s trailing silence to trigger VAD end-of-turn
+                chunk_size = 3200
+                for i in range(0, len(voice_note_pcm), chunk_size):
+                    await agent.send_audio(voice_note_pcm[i : i + chunk_size])
+                    await asyncio.sleep(0.08)
+                for _ in range(15):
+                    await agent.send_audio(b"\x00" * chunk_size)
+                    await asyncio.sleep(0.08)
             else:
                 await agent.send_text(text)
 
