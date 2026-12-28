@@ -248,8 +248,9 @@
         </div>
         <div id="vaOut" style="display:none;margin-top:10px;padding:10px;border-radius:8px;background:var(--card);border:1px solid var(--border);font-size:13px;line-height:1.5;">
           <div id="vaReply"></div>
+          <audio id="vaAudio" controls style="display:none;width:100%;margin-top:8px;height:36px;"></audio>
           <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
-            <button class="btn btn-sm" onclick="usePitchReply()">Use in Script Box</button>
+            <button class="btn btn-sm" id="vaUseBtn" onclick="usePitchReply()">Use in Script Box</button>
             <span class="meta" id="vaStatus"></span>
           </div>
         </div>
@@ -586,19 +587,25 @@ async function askPitchAgent() {
   const btn = document.getElementById("vaSendBtn");
   const out = document.getElementById("vaOut");
   const replyEl = document.getElementById("vaReply");
+  const audioEl = document.getElementById("vaAudio");
   const stEl = document.getElementById("vaStatus");
   btn.disabled = true; btn.textContent = "Thinking...";
   out.style.display = "block"; replyEl.textContent = "Connecting to Sarvam Voice Agent..."; stEl.textContent = "";
+  if (audioEl) { audioEl.style.display = "none"; audioEl.removeAttribute("src"); }
   try {
     const res = await fetch("/api/voice-agent/pitch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: msg }),
     }).then(r => r.json());
-    if (res.ok && res.reply) {
-      LAST_VA_REPLY = res.reply;
-      replyEl.textContent = res.reply;
-      stEl.textContent = res.latency_ms ? `${res.latency_ms}ms` : "";
+    if (res.ok && (res.reply || res.audio_url)) {
+      LAST_VA_REPLY = res.reply || "";
+      replyEl.textContent = res.reply || "Voice Agent responded with audio:";
+      if (res.audio_url && audioEl) {
+        audioEl.src = res.audio_url;
+        audioEl.style.display = "block";
+      }
+      stEl.textContent = [res.latency_ms ? `${res.latency_ms}ms` : "", res.audio_chunks ? `${res.audio_chunks} audio chunks` : ""].filter(Boolean).join(" · ");
     } else {
       LAST_VA_REPLY = "";
       replyEl.textContent = res.error || "Voice Agent unavailable (set SARVAM_VOICE_AGENT_API_KEY in env).";
