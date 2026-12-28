@@ -67,23 +67,49 @@ async def run_pitch_agent_turn(
             AsyncSamvaadAgent,
             InteractionConfig,
             InteractionType,
+            Role,
         )
         from sarvam_conv_ai_sdk.messages.config import UserIdentifierType
 
+        greeting_parts: list[str] = []
         reply_parts: list[str] = []
-        done_event = asyncio.Event()
+        transcript_bot_parts: list[str] = []
+        audio_chunks = 0
+        sent_user_msg = asyncio.Event()
         got_greeting = asyncio.Event()
+        done_event = asyncio.Event()
 
         async def _on_text(msg: Any) -> None:
-            content = getattr(msg, "text", None) or getattr(msg, "content", None) or ""
+            content = str(getattr(msg, "text", None) or getattr(msg, "content", None) or "").strip()
             msg_type = type(msg).__name__
+            status = str(getattr(msg, "status", "") or "").lower()
             if content:
-                if not got_greeting.is_set():
+                if not sent_user_msg.is_set():
+                    greeting_parts.append(content)
                     got_greeting.set()
                 else:
-                    reply_parts.append(str(content))
-            if msg_type == "ServerTextMsg" and got_greeting.is_set() and reply_parts:
+                    reply_parts.append(content)
+            if sent_user_msg.is_set() and (reply_parts or transcript_bot_parts):
+                if msg_type == "ServerTextMsg" or "end" in status or "final" in status or "complete" in status:
+                    done_event.set()
+
+        async def _on_transcript(msg: Any) -> None:
+            role = getattr(msg, "role", None)
+            content = str(getattr(msg, "content", None) or getattr(msg, "text", None) or "").strip()
+            if not content:
+                return
+            if role == Role.USER:
+                return
+            if not sent_user_msg.is_set():
+                greeting_parts.append(content)
+                got_greeting.set()
+            else:
+                transcript_bot_parts.append(content)
                 done_event.set()
+
+        async def _on_audio(_: Any) -> None:
+            nonlocal audio_chunks
+            audio_chunks += 1
 
         version_env = os.getenv("SARVAM_VOICE_AGENT_VERSION", "").strip()
         version_val = int(version_env) if version_env.isdigit() else None
@@ -109,16 +135,19 @@ async def run_pitch_agent_turn(
             api_key=SecretStr(api_key),
             config=config,
             text_callback=_on_text,
+            transcript_callback=_on_transcript,
+            audio_callback=_on_audio,
         )
         await agent.start()
         try:
             await asyncio.wait_for(agent.wait_for_connect(), timeout=8.0)
-            # Briefly wait for the agent's opening greeting so our reply capture is clean
+            # Briefly wait for opening greeting (if any) before sending our pitch
             try:
-                await asyncio.wait_for(got_greeting.wait(), timeout=3.0)
+                await asyncio.wait_for(got_greeting.wait(), timeout=2.5)
             except asyncio.TimeoutError:
-                got_greeting.set()
+                pass
 
+            sent_user_msg.set()
             await agent.send_text(text)
             try:
                 await asyncio.wait_for(done_event.wait(), timeout=timeout_s)
@@ -130,7 +159,8 @@ async def run_pitch_agent_turn(
             except Exception:
                 pass
 
-        reply = " ".join(p.strip() for p in reply_parts if p.strip()).strip()
+        chosen = transcript_bot_parts or reply_parts or greeting_parts
+        reply = " ".join(p.strip() for p in chosen if p.strip()).strip()
         latency_ms = round((time.perf_counter() - t0) * 1000)
         return {
             "ok": bool(reply),
@@ -138,7 +168,12 @@ async def run_pitch_agent_turn(
             "app_id": cfg_meta["app_id"],
             "interaction_id": agent.get_interaction_id(),
             "latency_ms": latency_ms,
-            "error": None if reply else "No reply received from Voice Agent.",
+            "audio_chunks": audio_chunks,
+            "error": (
+                None
+                if reply
+                else f"No text reply received (audio_chunks={audio_chunks}, interaction_type={interaction_type.value})."
+            ),
         }
     except Exception as exc:
         logger.warning("Sarvam Voice Agent turn failed: %s", exc)
