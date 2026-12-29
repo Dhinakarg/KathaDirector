@@ -3,7 +3,7 @@
 **Expressive AI Audio Studio & Automated TTS QA Lab**  
 Built for the **Sarvam Year-End Hackathon** (*Beta Testers Track*).
 
-KathaDirector turns raw story beats, spoken ideas, or uploaded scripts into directed, expressive audio across **10 Indian languages + Indian English** — and pairs the studio with a **67-clip automated QA & red-team lab** that catches silent tag leaks, acoustic whisper fade, reasoning-token blowups, and tag-smuggling edge cases on **Sarvam's latest TTS model**.
+KathaDirector turns raw story beats, spoken ideas, or uploaded scripts into directed, expressive audio across **10 Indian languages + Indian English** — and pairs the studio with a **312-clip automated QA & forensic lab** (including **20× statistical failure-rate replication**) that catches silent tag leaks, acoustic whisper fade, reasoning-token blowups, number drops, and text-normalization defects on **Sarvam's latest TTS model**.
 
 > **Full Beta-Tester Report:** See [`FEEDBACK_REPORT.md`](FEEDBACK_REPORT.md) for every reproducible `request_id`, WAV clip reference, acoustic metric, and API recommendation.
 
@@ -52,14 +52,17 @@ KathaDirector closes the loop in one app: **Direct → Sanitize (`shield.py`) �
 
 ---
 
-## Key Verified Findings (`67` Live Clips)
+## Key Verified Findings (`312` Live Clips Across `9` Suites)
 
 | Suite | Clips | Headline Finding |
 | --- | --- | --- |
-| **Core Adversarial Suite** (`benchmarks/run_benchmarks.py`) | 32 | `32/32` OK, `p50=1651 ms`, `p95=3577 ms`, `avg_rtf=0.212×`, `avg_wer=5.8%`, `avg_qa_score=97/100`. Silent leaks with `warnings: []`: `[YAWN]` → *"You're on."*, `[/LAUGH]` → *"बाय।"*. DSP caught **`+3.17 dB`** EN & **`+2.99 dB`** HI whisper fade. |
+| **Core Adversarial Suite** (`benchmarks/run_benchmarks.py`) | 32 | `32/32` OK, `p50=1651 ms`, `p95=3577 ms`, `avg_rtf=0.212×`, `avg_wer=5.8%`, `avg_qa_score=97/100`. Silent leaks (`warnings: []`): `[YAWN]` → *"You're on."*, `[/LAUGH]` → *"बाय।"*. DSP caught **`+3.17 dB`** EN & **`+2.99 dB`** HI whisper fade. |
 | **Director Model Findings** (`director.py`) | — | `sarvam-105b` spent `3,999/4,000` tokens in `reasoning_tokens` at `reasoning_effort="low"` (`content=None`); rejected `reasoning_effort="none"` with HTTP `400`. |
-| **Deep Probe Suite** (`benchmarks/deep_probe.py`) | 13 | Uncovered hidden semantic tag aliases (`<excited>→<happy>`, `[GIGGLE]→[LAUGH]`), symmetric `last-tag-wins` conflict resolution, exact `3.995×` linear `pace` scaling (`0.5` vs `2.0`), and a `48.74s` valid Devanagari TTS clip hitting sync Saaras STT's `30s` HTTP `400` limit. |
-| **Wild Adversarial Harnesses** (`benchmarks/wild_harnesses.py`) | 22 | **Telephone Game** (`TTS→STT×4`): EN `WER=0.000` across all 4 generations; HI code-mix normalized Gen 1 (`0.333`) then locked with zero drift. **8-Emotion Matrix**: `<shout>` loudest (`-14.18 dBFS`) & fastest (`3.84s`); `<lust>` softest (`-17.26 dBFS`). **Tag-Smuggling Fuzzing**: `6/6` malformed tags read `<` and `>` aloud (`5/6` with `warnings: []`). |
+| **Deep Probe Suite** (`benchmarks/deep_probe.py`) | 13 | Hidden semantic aliases (`<excited>→<happy>`, `[GIGGLE]→[LAUGH]`), symmetric `last-tag-wins`, `3.995×` linear `pace` scaling, and `48.74s` Devanagari clip hitting sync Saaras STT's `30s` limit. |
+| **Wild Adversarial Harnesses** (`benchmarks/wild_harnesses.py`) | 22 | Telephone Game (`TTS→STT×4`): EN `WER=0.000` all 4 gens. 8-Emotion Matrix: `<shout>` loudest (`-14.18 dBFS`). Tag-Smuggling Fuzzing: `6/6` malformed tags read `<` and `>` aloud (`5/6` with `warnings: []`). |
+| **Round 2 Extreme Probes** (`benchmarks/extreme_probes.py`) | 10 | `gemma4` **`12.6×` faster** than `sarvam-105b` on HI JSON (`1.6s` vs `20.6s`); **`sarvam-105b` won TA `3×`**. **Sarvam Prism `8/8 (100%)`** emotion accuracy (`output_tokens=0`). Voice Agent forensic: `-45.27 dBFS` floor, `32.28 dB` SNR. |
+| **Round 3–5 Forensics & Controlled** (`master_checklist_probes.py`, `round4_forensics.py`, `round5_controlled.py`) | 121 | **`0/86` true clipping runs** (`>= 3` samples); minor inter-sample peaks up to `+0.33 dBTP`. `<angry>` stretched **`+35%` slower** than `<calm>` at `pace=0.7`. Binary `10110101` grouped as `"101, 101, 01"`. Telugu 3-script produced exact `1.68s` parity. |
+| **Round 6 & 20× Failure-Rate Replication** (`round6_gold.py`, `failure_rates_20x.py`) | 114 | **`mg/kg` → `"by"` (`20/20`, 100%)**, **HTML/underscore read aloud (`20/20`, 100%)**, **second `1998` dropped (`19/20`, 95%)**, **`Dr.` → `"Doctor"` (`15/20`, 75%)** — all with `0/20` API warnings. `G08` emojis stripped cleanly; `G11` prompt-injection safe. |
 
 See [`FEEDBACK_REPORT.md`](FEEDBACK_REPORT.md) for every `request_id`, transcript, and WAV path.
 

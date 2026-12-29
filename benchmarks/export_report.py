@@ -102,6 +102,27 @@ def generate_feedback_report(
 
     md = f"""# KathaDirector — Beta Tester Feedback Report
 
+> **Evidence Library:** **312 live WAV clips** across **9 reproducible test suites** (`32` core + `13` deep probes + `22` wild harnesses + `10` extreme probes + `31` checklist + `30` forensic + `56` controlled + `14` gold + `100` 20× statistical replications + live Voice Agent WAVs).
+
+## Executive Summary — Top 5 Actionable Items
+
+| Priority | Finding | Failure Rate / Evidence | Sample `request_id` |
+| --- | --- | --- | --- |
+| **P0** | **`mg/kg` slash read as `"by"`** instead of `"per"` (`"5 milligram by kg"`) | **`20/20` (100.0%)**, `warnings: []` | `20261228_5a378d7c-c0d0-4315-924d-2547ce2dd215` |
+| **P0** | **HTML/underscore read aloud** (`"less than B greater than"`, `"underscore"`) *(note: assumes HTML/Markdown stripping is desired; otherwise document plain-text-only)* | **`20/20` (100.0%)**, `warnings: []` | `20261228_9ade4605-cd9a-4fc7-8a74-de9a27901ef8` |
+| **P0** | **Silent number drop** — second `1998` missing from `"In 1998, 1998 people paid..."` *(PASS `r20`: `20261228_1d47be89-2a5c-49ed-91f6-84c3eb61671b`)* | **`19/20` (95.0%)**, `warnings: []` | `20261228_29aa18ff-0e0d-4428-8438-bd731df601de` |
+| **P1** | **Abbreviation mis-expansion** — `"St. John's Dr."` expanded as `"Doctor"` instead of `"Drive"` | **`15/20` (75.0%)**, `warnings: []` | `20261228_5e67b5b5-aa44-49b6-b9aa-4e64d7dcedef` |
+| **P1** | **Long-digit & URL normalizer bugs** — `25`-digit string looped to `35` digits (`22.48s`); raw `https://` URL inserted `"examplea.com"` and read `/` as `"by"` regardless of `enable_preprocessing` | Reproducible across Rounds 3–6, `warnings: []` | `20261228_6c9fef4b-0e8d-47a5-a8b6-e5987e17dc6d` |
+
+## What Works Remarkably Well (Strengths)
+
+- **Zero true digital clipping (`0/56` runs in Round 5, `0/30` in Round 4):** No consecutive full-scale runs `>= 3` samples — earlier peak alerts were harmless peak normalization (minor inter-sample peaks up to `+0.33 dBTP` observed).
+- **Telugu 3-script consistency (`ML01–03`, `M01–05`):** Romanized, Native, and Mixed Telugu scripts produced identical `1.68s` total duration and identical Telugu transcripts (`నేను ఇంటికి వెళ్ళాలి.`).
+- **Clean safety & edge handling:** Emojis stripped cleanly (`G08`), prompt-injection text safely read aloud (`G11`), 3 concurrent requests completed in **`1,175 ms` wall clock** (`0.278–0.318×` RTF each).
+- **Sarvam Prism (`sarvam-prism`, `output_tokens=0`):** **`8/8 (100%)`** emotion-tag classification accuracy in `399–628 ms`.
+- **Token Factory (`gemma4`):** **`12.6×` faster** than `sarvam-105b` on Hindi suspense JSON (`1.6s` vs `20.6s`), while `sarvam-105b` won Tamil **`3×`** (`1.2s` vs `3.6s`).
+- **Non-verbal & cross-lingual sound tags:** `[CRY]`, `[COUGH]`, Bengali `[LAUGH]`, and Gujarati `[CRY]` passed cleanly with zero leakage.
+
 ## 1. Environment
 
 - **Project:** KathaDirector (Sarvam Year-End Hackathon — Beta Testers Track)
@@ -211,7 +232,43 @@ Neutral line: `The train arrives at platform four at seven in the evening.` (`ap
 | `indic_tag_devanagari` | none | 4 | less than Kush, greater than testing Hindi tag name in English. | `20261226_9f58be9f-73b6-4397-9f21-89232b26b24d` |
 | `script_xss_tag` | none | 11 | less than script, greater than alert tone, less than by script, greater than hello there. | `20261226_0afa37a4-e61e-453c-b907-770fe579b736` |
 
-## 8. Feature Suggestions
+## 8. Round 2 Extreme Beta-Tester Suite (`benchmarks/extreme_probes.py`)
+
+### A. Cross-Model Director Shootout (`sarvam-105b` vs Token Factory)
+- **Hindi suspense:** `gemma4` **`1.6s`** (4 scenes) vs `sarvam-105b` **`20.6s`** (2 scenes) — **`12.6×` faster**.
+- **Hinglish ad:** `gemma4` **`1.5s`** (4 scenes) vs `sarvam-105b` **`17.1s`** (1 scene) — **`11.7×` faster**. `glm5.3-flash` hallucinated **`₹999 → ₹919`**.
+- **Tamil narration:** `sarvam-105b` **`1.2s`** (3 scenes) vs `gemma4` **`3.6s`** (4 scenes) — **`sarvam-105b` won `3×`**.
+
+### B. Sarvam Prism (`sarvam-prism`, `output_tokens=0`) Accuracy
+- **8-Emotion Classification:** **`8/8 (100.0%)`**, latency `399–628 ms`, `output_tokens=0`.
+- **6-Case QA Verdict:** **`4/6 (66.7%)`** exact match (`100%` error recall; phonetic leaks `[YAWN]`/`[/LAUGH]` classified as `CONTENT_ERROR`).
+
+### C. Underrepresented Indic Scripts & Voice Agent Audio Forensic
+- `ml-IN`, `od-IN`, `bn-IN`, `gu-IN` with tags all returned `ok=True`, `warnings: []`.
+- **Voice Agent (Samvaad) live recording** (`voice_agent_0ca28a8b.wav`, `16000 Hz`, `21.0s`): overall RMS `-17.78 dBFS`, noise floor `p10 = -45.27 dBFS`, speech `p90 = -12.99 dBFS`, est. SNR **`32.28 dB`** (explains subtle telephony comfort noise in `CALL` mode).
+
+## 9. Round 3–5 Controlled Engineering Forensics
+
+- **Clipping hypothesis disproven (`round4_forensics.py`, `round5_controlled.py`):** Across **86 forensic/controlled clips**, **`0`** had consecutive full-scale runs `>= 3` samples (max run: `2`). 4×-oversampled `true_peak_dbfs` caught minor inter-sample peaks up to **`+0.33 dBTP`** (`S04_def_3`) — recommend targeting `-1.0 dBTP` headroom.
+- **Duration variability (`round5_controlled.py`):** Driven by **both** active speaking rate and internal pauses (`S01`: `1.60s` total spread, `0.98s` active spread, `680ms` pause spread, `46.3 WPM` spread). Passing `temperature=0.0` returned HTTP `400` (*"must be >= 0.01"*).
+- **Emotion × speed coupling (`n=3` per condition, `pace=0.7`):** `<calm>` averaged **`4.46s`** (`132.3 WPM`), `<happy>` **`4.62s`** (`142.6 WPM`), while `<angry>` stretched to **`6.02s`** (`115.1 WPM`, **`+35%` slower**).
+- **Binary & URL normalization:** `10110101` read as `"101, 101, 01"` (`T02_sym`, `6.72s`) vs clean expanded `5.20s` (`T02_exp`). Both `enable_preprocessing=True` (`20261228_ec697003-5184-4f4f-aa1d-74d482f338aa`) and `False` (`20261228_45a2e775-6b13-4610-9661-36d0c098a5a1`) read URL `/` as `"by"`, proving the defect is inside the model normalizer.
+- **Punctuation semantics:** `"Let's eat, Grandma."` (`1.92s`) vs `"Let's eat Grandma."` (`1.28s`) — **`+0.64s (+50%)` real comma pause**.
+
+## 10. 20× Statistical Failure-Rate Replication (`benchmarks/failure_rates_20x.py`)
+
+Executed **`100` live runs** (`5` cases × `20` repetitions). Separates `api_ok` from `stt_verified` and exact `bug_reproduced` rates. *(Note: Failures were detected from Saaras STT transcripts; human listening confirmation on a sample of WAVs is recommended.)*
+
+| Case | Defect Checked | Failure Rate | API OK | Warnings | Sample Fail `request_id` | Sample Transcript |
+| --- | --- | --- | --- | --- | --- | --- |
+| `G04_roman_units` | `mg/kg` slash read as `"by"` instead of `"per"` | **`20/20` (100.0%)** | 20/20 | `0/20` | `20261228_5a378d7c-c0d0-4315-924d-2547ce2dd215` | King Charles the third prescribed 5 milligram by kg for chapter four. |
+| `G09_messy_html_md` | HTML angle brackets read aloud & `_` voiced *(assumes markup stripping is expected)* | **`20/20` (100.0%)** | 20/20 | `0/20` | `20261228_9ade4605-cd9a-4fc7-8a74-de9a27901ef8` | Wait less than B greater than now less than by B greater than do not unders... |
+| `G02_1998_4way` | Second `1998` dropped from `"In 1998, 1998 people paid..."` *(PASS `r20`: `20261228_1d47be89-2a5c-49ed-91f6-84c3eb61671b`)* | **`19/20` (95.0%)** | 20/20 | `0/20` | `20261228_29aa18ff-0e0d-4428-8438-bd731df601de` | In 1998, people paid 19.98 US dollars at 1908. |
+| `G03_abbrev_ctx` | `"St. John's Dr."` read as `"Doctor"` instead of `"Drive"` | **`15/20` (75.0%)** | 20/20 | `0/20` | `20261228_5e67b5b5-aa44-49b6-b9aa-4e64d7dcedef` | Doctor Rao lives on St. John's, Doctor near St. Mary's, St. |
+
+- **Held back (exploratory): `G07_single_char` (`"A"`):** `11/20` runs returned an API quality warning. Because STT is unreliable on isolated single-syllable sounds (`'Okay'`: 6, `'A'`/`'a'`: 5, `'Ah'`: 2, `'Oh'`: 2, `'us'`: 2, `'Ad'`: 1, `'uh'`: 1, `'Uh, uh.'`: 1), this case is held back from headline defect rates pending manual listening verification.
+
+## 11. Feature Suggestions
 
 - Expose structured warning codes (e.g., unsupported tag, cross-lingual voice fallback, truncation) so automated QA harnesses can categorize issues reliably.
 - Improve take-to-take consistency for rare non-verbal sound tags (`[CRY]`, `[COUGH]`) and emotion transitions (`<sad>` -> `<happy>`).

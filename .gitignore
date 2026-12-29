@@ -14,10 +14,17 @@ __pycache__/
 venv/
 env/
 
-# Temporary studio audio outputs (keep benchmarks/audio_samples/ tracked)
+# Temporary studio audio outputs (keep core benchmarks/audio_samples/ tracked)
 tmp_audio/
 output_clips/
 *.tmp.wav
+# Large local replication WAV dumps (all request_ids & metrics are in extended_probes_results.json)
+benchmarks/audio_samples/checklist/
+benchmarks/audio_samples/extreme/
+benchmarks/audio_samples/repro_20x/
+benchmarks/audio_samples/round4/
+benchmarks/audio_samples/round5/
+benchmarks/audio_samples/round6/
 
 # OS / editor artifacts
 .DS_Store
